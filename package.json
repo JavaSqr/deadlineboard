@@ -9,7 +9,7 @@
     "db:setup": "node --env-file=.env src/setup-db.js",
     "db:seed": "node --env-file=.env src/setup-db.js seed",
     "db:reset": "node --env-file=.env src/setup-db.js reset seed",
-    "test": "node --test"
+    "test": "node --test \"test/*.test.js\""
   },
   "engines": {
     "node": ">=22"
