@@ -1,0 +1,85 @@
+import { InlineKeyboard } from 'grammy';
+import { parseDeadline } from '../time.js';
+import { assignmentDetails, assignmentList, chunk } from './format.js';
+
+const DATE_HINT = 'Use YYYY-MM-DD HH:MM or DD.MM.YYYY HH:MM (Tashkent time).';
+
+export function registerAssignments({ bot, command, service, flows }) {
+  async function create(ctx, groupId, title, dateText, description) {
+    const deadline = parseDeadline(dateText);
+    if (!deadline) {
+      return ctx.reply(`The date is not valid. ${DATE_HINT}`);
+    }
+    const assignment = await service.addAssignment(ctx.user.user_id, { groupId, title, description, deadline });
+    const note = assignment.confirmed_by ? '' : '\nA teacher still has to confirm it.';
+    return ctx.reply(`Added.\n${assignmentDetails(assignment, new Date())}${note}`);
+  }
+
+  command('add', '[group_id | title | date | description]', 'Add an assignment', async (ctx) => {
+    const text = ctx.match.trim();
+    if (text) {
+      const [groupText, title, dateText, ...rest] = text.split('|').map((part) => part.trim());
+      if (!/^\d+$/.test(groupText) || !title || !dateText) {
+        return ctx.reply('Use: /add group_id | title | date | description\nOr send /add and answer the questions.');
+      }
+      return create(ctx, Number(groupText), title, dateText, rest.join(' | '));
+    }
+    const groups = await service.listGroups(ctx.user.user_id);
+    if (groups.length === 0) {
+      return ctx.reply('Create or join a group first.');
+    }
+    const keyboard = new InlineKeyboard();
+    groups.forEach((group, index) => {
+      if (index > 0) {
+        keyboard.row();
+      }
+      keyboard.text(group.parent_name ? `${group.parent_name} / ${group.name}` : group.name, `addg:${group.group_id}`);
+    });
+    return ctx.reply('Choose a group:', { reply_markup: keyboard });
+  });
+
+  bot.callbackQuery(/^addg:(\d+)$/, async (ctx) => {
+    flows.set(ctx.from.id, { step: 'title', groupId: Number(ctx.match[1]) });
+    await ctx.answerCallbackQuery();
+    await ctx.reply('Send the title. Send /cancel to stop.');
+  });
+
+  command('cancel', '', 'Stop adding an assignment', (ctx) => ctx.reply('Cancelled.'));
+
+  command('list', '[group_id]', 'Deadlines sorted by time left', async (ctx) => {
+    const groupId = /^\d+$/.test(ctx.match.trim()) ? Number(ctx.match.trim()) : null;
+    const assignments = await service.listAssignments(ctx.user.user_id, groupId);
+    for (const piece of chunk(assignmentList(assignments, new Date()))) {
+      await ctx.reply(piece);
+    }
+  });
+
+  command('show', 'id', 'Show one assignment', async (ctx) => {
+    if (!/^\d+$/.test(ctx.match.trim())) {
+      return ctx.reply('Use: /show id');
+    }
+    const assignment = await service.getAssignment(ctx.user.user_id, Number(ctx.match.trim()));
+    return ctx.reply(assignmentDetails(assignment, new Date()));
+  });
+
+  bot.on('message:text', async (ctx, next) => {
+    const flow = flows.get(ctx.from.id);
+    if (!flow || ctx.message.text.startsWith('/')) {
+      return next();
+    }
+    const text = ctx.message.text.trim();
+    if (flow.step === 'title') {
+      flows.set(ctx.from.id, { ...flow, step: 'deadline', title: text });
+      return ctx.reply(`When is the deadline? ${DATE_HINT}`);
+    }
+    if (flow.step === 'deadline') {
+      if (!parseDeadline(text)) {
+        return ctx.reply(`The date is not valid. ${DATE_HINT}`);
+      }
+      flows.set(ctx.from.id, { ...flow, step: 'description', deadlineText: text });
+      return ctx.reply('Send a description, or "-" for none.');
+    }
+    flows.delete(ctx.from.id);
+    return create(ctx, flow.groupId, flow.title, flow.deadlineText, text);
+  });
+}
