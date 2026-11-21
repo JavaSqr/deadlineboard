@@ -1,0 +1,79 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createTestDatabase, createBotHarness } from './helpers.js';
+
+let env;
+let chat;
+const ALI = [1, 'Ali'];
+const DINA = [2, 'Dina'];
+
+const texts = (replies) => replies.map((reply) => reply.text).join('\n---\n');
+
+before(async () => {
+  env = await createTestDatabase();
+  chat = createBotHarness(env.service);
+});
+
+after(() => env.drop());
+
+test('/start registers the user and shows help', async () => {
+  const out = texts(await chat.say(...ALI, '/start'));
+  assert.match(out, /Hello, Ali/);
+  assert.match(out, /\/newgroup/);
+  assert.equal((await env.service.userByTelegram(1)).full_name, 'Ali');
+});
+
+test('a group and a subgroup are created and shown', async () => {
+  const created = texts(await chat.say(...ALI, '/newgroup CAU 3rd course'));
+  assert.match(created, /Group #1 "CAU 3rd course" created/);
+  const code = created.match(/Invite code: (\w{8})/)[1];
+  const sub = texts(await chat.say(...ALI, '/newsubgroup 1 Databases'));
+  assert.match(sub, /Subgroup #2 "Databases" created/);
+  const groups = texts(await chat.say(...ALI, '/groups'));
+  assert.match(groups, /#1 CAU 3rd course \(owner, code \w{8}\)/);
+  assert.match(groups, /\s{4}#2 Databases/);
+
+  const joined = texts(await chat.say(...DINA, `/join ${code}`));
+  assert.match(joined, /You joined/);
+  const dinaGroups = texts(await chat.say(...DINA, '/groups'));
+  assert.match(dinaGroups, /Databases/);
+  assert.doesNotMatch(dinaGroups, /code/);
+});
+
+test('the one-line /add works and /list shows it', async () => {
+  const out = texts(await chat.say(...ALI, '/add 2 | Lab 1 | 2099-12-10 18:00 | read chapter 3'));
+  assert.match(out, /Added\./);
+  assert.match(out, /Deadline: 2099-12-10 18:00/);
+  assert.match(out, /Status: confirmed by Ali/);
+  const list = texts(await chat.say(...DINA, '/list'));
+  assert.match(list, /Upcoming\n#1 Lab 1 \(CAU 3rd course \/ Databases\)/);
+});
+
+test('the step-by-step /add keeps a student assignment unconfirmed', async () => {
+  const choose = await chat.say(...DINA, '/add');
+  assert.equal(choose[0].reply_markup.inline_keyboard.length, 2);
+  await chat.press(...DINA, 'addg:2');
+  const askDate = texts(await chat.say(...DINA, 'Quiz'));
+  assert.match(askDate, /deadline/);
+  assert.match(texts(await chat.say(...DINA, 'tomorrow')), /not valid/);
+  const askText = texts(await chat.say(...DINA, '10.12.2099 09:30'));
+  assert.match(askText, /description/);
+  const done = texts(await chat.say(...DINA, '-'));
+  assert.match(done, /Quiz/);
+  assert.match(done, /2099-12-10 09:30/);
+  assert.match(done, /A teacher still has to confirm it/);
+});
+
+test('/cancel stops the questions and errors are friendly', async () => {
+  await chat.say(...DINA, '/add');
+  await chat.press(...DINA, 'addg:2');
+  assert.match(texts(await chat.say(...DINA, '/cancel')), /Cancelled/);
+  assert.equal(texts(await chat.say(...DINA, 'just text')), '');
+  assert.match(texts(await chat.say(...DINA, '/join NOPE1234')), /No group has this code/);
+  assert.match(texts(await chat.say(...DINA, '/show 999')), /not found/);
+});
+
+test('/show prints one assignment', async () => {
+  const out = texts(await chat.say(...DINA, '/show 1'));
+  assert.match(out, /Description: read chapter 3/);
+});
