@@ -1,4 +1,5 @@
 import { formatDate, timeLeft } from '../time.js';
+import { describeRevision } from '../history.js';
 
 export function groupPath(item) {
   return item.parent_name ? `${item.parent_name} / ${item.group_name}` : item.group_name;
@@ -59,4 +60,15 @@ export function chunk(text, size = 3800) {
     pieces.push(current);
   }
   return pieces;
+}
+
+export function historyText(revisions, assignmentId) {
+  if (revisions.length === 0) {
+    return 'No history.';
+  }
+  const lines = revisions.map((revision) => {
+    const who = revision.username ? `${revision.full_name} (@${revision.username})` : revision.full_name;
+    return `${formatDate(revision.changed_at)} ${who} ${describeRevision(revision)}`;
+  });
+  return `History of #${assignmentId}\n${lines.join('\n')}`;
 }
