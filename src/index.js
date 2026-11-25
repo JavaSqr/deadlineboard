@@ -2,6 +2,7 @@ import { loadConfig } from './config.js';
 import { createDb } from './db.js';
 import { createService } from './service/index.js';
 import { createBot } from './bot/index.js';
+import { createReminders } from './reminders.js';
 
 const config = loadConfig();
 if (!config.databaseUrl) {
@@ -14,6 +15,10 @@ const service = createService(db);
 if (config.botToken) {
   const bot = createBot({ token: config.botToken, service, config });
   await bot.api.setMyCommands(bot.menuCommands);
+  createReminders({
+    service,
+    send: (telegramId, text) => bot.api.sendMessage(telegramId, text)
+  }).start();
   bot.start({ onStart: (info) => console.log(`bot @${info.username} started`) });
 } else {
   console.log('BOT_TOKEN is not set, the bot is off');
