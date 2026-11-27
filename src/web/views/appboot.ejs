@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeadlineBoard</title>
+<link rel="stylesheet" href="/style.css">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>
+<body>
+<main>
+  <p id="state">Loading...</p>
+</main>
+<script>
+  var state = document.getElementById('state');
+  var app = window.Telegram && window.Telegram.WebApp;
+  if (app && app.initData) {
+    app.ready();
+    app.expand();
+    fetch('/app/auth', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ initData: app.initData })
+    }).then(function (response) {
+      if (response.ok) {
+        location.reload();
+      } else {
+        return response.text().then(function (text) { state.textContent = text; });
+      }
+    }).catch(function () {
+      state.textContent = 'The server is not reachable.';
+    });
+  } else {
+    state.textContent = 'Open this page from the DeadlineBoard bot in Telegram.';
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,43 @@
+<%- include('partials/head') %>
+<p><a href="<%= base %>/">Back to deadlines</a></p>
+<h1><%= assignment.title %></h1>
+<dl>
+  <dt>Group</dt><dd><%= helpers.groupPath(assignment) %></dd>
+  <dt>Deadline</dt><dd><%= helpers.formatDate(assignment.deadline) %> (<%= helpers.timeLeft(assignment.deadline, now) %>)</dd>
+  <dt>Added by</dt><dd><%= assignment.created_name %></dd>
+  <dt>Status</dt><dd><%= helpers.status(assignment) %><%= assignment.confirmed_name ? ' by ' + assignment.confirmed_name : '' %></dd>
+  <% if (assignment.description) { %><dt>Description</dt><dd class="text"><%= assignment.description %></dd><% } %>
+</dl>
+<% if (!readonly) { %>
+<div class="actions">
+  <% if (assignment.can_confirm) { %>
+  <form method="post" action="<%= base %>/a/<%= assignment.assignment_id %>/confirm">
+    <input type="hidden" name="back" value="/a/<%= assignment.assignment_id %>">
+    <button>Confirm</button>
+  </form>
+  <% } %>
+  <% if (assignment.can_delete) { %>
+  <form method="post" action="<%= base %>/a/<%= assignment.assignment_id %>/delete" onsubmit="return confirm('Delete this assignment?')">
+    <input type="hidden" name="back" value="/a/<%= assignment.assignment_id %>">
+    <button class="danger">Delete</button>
+  </form>
+  <% } %>
+</div>
+<% if (assignment.can_edit) { %>
+<h2>Change</h2>
+<form method="post" action="<%= base %>/a/<%= assignment.assignment_id %>/edit">
+  <input type="hidden" name="back" value="/a/<%= assignment.assignment_id %>">
+  <label>Title <input name="title" maxlength="150" value="<%= assignment.title %>" required></label>
+  <label>Deadline (Tashkent time) <input type="datetime-local" name="deadline" value="<%= helpers.toInputValue(assignment.deadline) %>" required></label>
+  <label>Description <textarea name="description" rows="3"><%= assignment.description || '' %></textarea></label>
+  <button>Save</button>
+</form>
+<% } %>
+<% } %>
+<h2>History</h2>
+<ul class="history">
+  <% history.forEach((row) => { %>
+  <li><%= helpers.formatDate(row.changed_at) %> - <%= row.full_name %><%= row.username ? ' (@' + row.username + ')' : '' %> <%= helpers.describeRevision(row) %><%= row.confirmed_name && row.confirmed_name !== row.full_name ? ' (' + row.confirmed_name + ')' : '' %></li>
+  <% }) %>
+</ul>
+<%- include('partials/foot') %>

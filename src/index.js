@@ -3,6 +3,7 @@ import { createDb } from './db.js';
 import { createService } from './service/index.js';
 import { createBot } from './bot/index.js';
 import { createReminders } from './reminders.js';
+import { createWeb } from './web/index.js';
 
 const config = loadConfig();
 if (!config.databaseUrl) {
@@ -12,9 +13,18 @@ if (!config.databaseUrl) {
 const db = createDb(config.databaseUrl);
 const service = createService(db);
 
+createWeb({ service, config }).listen(config.port, () => {
+  console.log(`website on ${config.publicUrl} (port ${config.port})`);
+});
+
 if (config.botToken) {
   const bot = createBot({ token: config.botToken, service, config });
   await bot.api.setMyCommands(bot.menuCommands);
+  if (config.publicUrl.startsWith('https://')) {
+    await bot.api.setChatMenuButton({
+      menu_button: { type: 'web_app', text: 'Deadlines', web_app: { url: `${config.publicUrl}/app` } }
+    });
+  }
   createReminders({
     service,
     send: (telegramId, text) => bot.api.sendMessage(telegramId, text)

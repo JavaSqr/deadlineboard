@@ -1,0 +1,26 @@
+<%- include('partials/head') %>
+<h1>Groups</h1>
+<% if (groups.length === 0) { %><p>You have no groups yet.</p><% } %>
+<ul class="groups">
+  <% groups.forEach((group) => { %>
+  <li class="<%= group.parent_group_id ? 'sub' : '' %>">
+    <a href="<%= base %>/groups/<%= group.group_id %>"><%= group.name %></a>
+    <span class="muted"><%= group.my_role %><%= group.invite_code ? ', code ' + group.invite_code : '' %></span>
+  </li>
+  <% }) %>
+</ul>
+<% if (!readonly) { %>
+<h2>Create a group</h2>
+<form method="post" action="<%= base %>/groups">
+  <input type="hidden" name="back" value="/groups">
+  <label>Name <input name="name" maxlength="100" required></label>
+  <button>Create</button>
+</form>
+<h2>Join with a code</h2>
+<form method="post" action="<%= base %>/groups/join">
+  <input type="hidden" name="back" value="/groups">
+  <label>Invite code <input name="code" maxlength="8" required></label>
+  <button>Join</button>
+</form>
+<% } %>
+<%- include('partials/foot') %>
