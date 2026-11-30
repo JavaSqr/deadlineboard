@@ -14,8 +14,8 @@ One place for the deadlines of a course. Bot for fast use and reminders, website
 4. `/list`: assignments sorted by time left.
 5. `/edit <id> deadline 2026-12-22 18:00`, then `/history <id>`: who changed what and when.
 6. As a student: try `/delete` on a teacher's assignment. The bot refuses.
-7. `/remind 1d`, `/remind 3h`, `/quiet 23:00-07:00`. Show a reminder message arriving.
-8. As the owner: `/owner <group> <user> on`, `/role <group> <user> teacher`.
+7. `/remind 1d`, `/remind 3h`, `/quiet 23:00 07:00`. Show a reminder message arriving.
+8. As the owner: `/members 1`, `/role 1 <user_id> teacher`, `/owner 1 <user_id> on`.
 
 ## 3. Website (1 min)
 
