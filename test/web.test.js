@@ -92,6 +92,12 @@ test('without a session the site asks to sign in through the bot', async () => {
   assert.match(await response.text(), /send \/login/);
 });
 
+test('health check answers without a session', async () => {
+  const response = await cookieJar().fetch('/health');
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), 'ok');
+});
+
 test('a bad or expired token is refused, a good one signs in', async () => {
   const jar = cookieJar();
   assert.equal((await jar.fetch('/login?t=abc')).status, 401);
