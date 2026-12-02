@@ -1,0 +1,79 @@
+# DeadlineBoard
+
+Shared deadlines for student groups. A Telegram bot, a website and a read-only Telegram Web App use one PostgreSQL database.
+
+Author: Javoxir Yusupov (250122), Database Systems and Application Development, CAU.
+
+## What it does
+
+- Groups with subgroups: one group per course, one subgroup per subject.
+- Roles: owner, teacher, student. A teacher can get owner status (all owner rights except deleting the group and managing roles).
+- Students add assignments; a teacher or the owner confirms them.
+- Edit and delete with permission checks. Every change is saved in the history.
+- Reminders in the bot (for example 1 day and 3 hours before), with quiet hours.
+- Website with the same functions as the bot, without reminders.
+- Telegram Web App: the same pages, read only.
+
+All times are shown in Tashkent time (UTC+5).
+
+## Setup
+
+You need Node.js 20 or newer and PostgreSQL 16 or newer.
+
+```bash
+npm install
+cp .env.example .env
+```
+
+Edit `.env`:
+
+- `DATABASE_URL`: connection string, for example `postgres://postgres:YOUR_PASSWORD@localhost:5432/deadlineboard`
+- `BOT_TOKEN`: token from @BotFather (leave empty to run only the website)
+- `PUBLIC_URL`: address of the website. The Web App needs an https address.
+- `SESSION_SECRET`: long random text
+- `DEV_LOGIN`: `1` allows `/dev-login?tg=<telegram id>` for local checks, keep `0` otherwise
+
+Create the database once, then create the tables and load the sample data:
+
+```bash
+createdb -U postgres deadlineboard
+npm run db:setup
+npm run db:seed
+```
+
+`npm run db:reset` drops all tables and creates them again with the sample data.
+
+## Run
+
+```bash
+npm start
+```
+
+In the bot send `/start`. Use `/login` to get a link to the website and `/app` to open the Web App.
+
+For the Web App, Telegram needs an https address. For a local demo use a tunnel, for example `cloudflared tunnel --url http://localhost:3000`, and put the address in `PUBLIC_URL`.
+
+## Database scripts
+
+Open them in pgAdmin Query Tool (connected to the `deadlineboard` database):
+
+- `db/schema.sql`: tables, constraints, triggers and functions
+- `db/seed.sql`: sample users, groups and assignments
+- `db/queries.sql`: six queries Q1 to Q6 (run one at a time)
+- `db/tests.sql`: tests T1 to T14 of the constraints and triggers; they run inside a transaction and roll back
+
+## Tests
+
+```bash
+npm test
+```
+
+The tests create a temporary database. Set `TEST_DATABASE_URL` to a connection string with the right to create databases (default `postgres://postgres@localhost:54333/postgres`).
+
+## Bot commands
+
+`/groups /newgroup /newsubgroup /join /add /list /show /edit /delete /confirm /history /members /role /owner /deletegroup /remind /reminders /unremind /quiet /login /app /help`
+
+## Demo
+
+See `docs/demo.md`.
