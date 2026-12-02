@@ -18,7 +18,7 @@ All times are shown in Tashkent time (UTC+5).
 
 ## Setup
 
-You need Node.js 20 or newer and PostgreSQL 16 or newer.
+You need Node.js 22 or newer and PostgreSQL 16 or newer.
 
 ```bash
 npm install
