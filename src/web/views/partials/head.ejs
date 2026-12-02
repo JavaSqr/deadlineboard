@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><%= title %> - DeadlineBoard</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="<%= base %>/">DeadlineBoard</a>
+  <% if (user) { %>
+  <nav>
+    <a href="<%= base %>/">Deadlines</a>
+    <a href="<%= base %>/groups">Groups</a>
+  </nav>
+  <span class="who"><%= user.full_name %><% if (!base) { %> <a href="/logout">Log out</a><% } %></span>
+  <% } %>
+</header>
+<main>
+<% if (msg) { %><p class="note"><%= msg %></p><% } %>
+<% if (err) { %><p class="note error"><%= err %></p><% } %>

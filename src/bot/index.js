@@ -6,6 +6,7 @@ import { registerAssignments } from './assignments.js';
 import { registerChanges } from './changes.js';
 import { registerManage } from './manage.js';
 import { registerReminders } from './reminders.js';
+import { registerWeb } from './web.js';
 
 export function createBot({ token, service, config, botInfo }) {
   const bot = new Bot(token, botInfo ? { botInfo } : {});
@@ -61,6 +62,7 @@ export function createBot({ token, service, config, botInfo }) {
   registerChanges(env);
   registerManage(env);
   registerReminders(env);
+  registerWeb(env);
 
   bot.menuCommands = commands.map((item) => ({ command: item.name, description: item.description }));
 
