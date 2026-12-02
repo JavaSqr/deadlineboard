@@ -1,0 +1,100 @@
+const ZONE = 'Asia/Tashkent';
+const OFFSET_HOURS = 5;
+
+const formatter = new Intl.DateTimeFormat('en-GB', {
+  timeZone: ZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23'
+});
+
+function parts(date) {
+  const result = {};
+  for (const part of formatter.formatToParts(date)) {
+    result[part.type] = part.value;
+  }
+  return result;
+}
+
+export function formatDate(date) {
+  const p = parts(date);
+  return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`;
+}
+
+export function toInputValue(date) {
+  return formatDate(date).replace(' ', 'T');
+}
+
+export function minutesOfDay(date) {
+  const p = parts(date);
+  return Number(p.hour) * 60 + Number(p.minute);
+}
+
+export function parseDeadline(text) {
+  const value = String(text || '').trim();
+  let match = value.match(/^(\d{4})-(\d{1,2})-(\d{1,2})[ T](\d{1,2}):(\d{2})$/);
+  let year, month, day, hour, minute;
+  if (match) {
+    [, year, month, day, hour, minute] = match.map(Number);
+  } else {
+    match = value.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4}) (\d{1,2}):(\d{2})$/);
+    if (!match) {
+      return null;
+    }
+    [, day, month, year, hour, minute] = match.map(Number);
+  }
+  const check = new Date(Date.UTC(year, month - 1, day, hour, minute));
+  if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day
+      || hour > 23 || minute > 59) {
+    return null;
+  }
+  return new Date(Date.UTC(year, month - 1, day, hour - OFFSET_HOURS, minute));
+}
+
+export function parseMinutes(text) {
+  const match = String(text || '').trim().toLowerCase().match(/^(\d+)\s*(m|h|d)?$/);
+  if (!match) {
+    return null;
+  }
+  const factor = { m: 1, h: 60, d: 1440 }[match[2] || 'm'];
+  const minutes = Number(match[1]) * factor;
+  return minutes > 0 && minutes <= 60 * 24 * 365 ? minutes : null;
+}
+
+export function parseClock(text) {
+  const match = String(text || '').trim().match(/^(\d{1,2}):(\d{2})$/);
+  if (!match || Number(match[1]) > 23 || Number(match[2]) > 59) {
+    return null;
+  }
+  return `${match[1].padStart(2, '0')}:${match[2]}`;
+}
+
+export function describeMinutes(total) {
+  if (total % 1440 === 0) {
+    return `${total / 1440} d`;
+  }
+  if (total % 60 === 0) {
+    return `${total / 60} h`;
+  }
+  return `${total} min`;
+}
+
+export function timeLeft(deadline, now = new Date()) {
+  const diff = deadline.getTime() - now.getTime();
+  const minutes = Math.floor(Math.abs(diff) / 60000);
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.floor((minutes % 1440) / 60);
+  const mins = minutes % 60;
+  let text;
+  if (days > 0) {
+    text = `${days}d ${hours}h`;
+  } else if (hours > 0) {
+    text = `${hours}h ${mins}m`;
+  } else {
+    text = `${mins}m`;
+  }
+  return diff >= 0 ? `${text} left` : `${text} overdue`;
+}
