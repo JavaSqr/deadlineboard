@@ -2,7 +2,7 @@
 
 Shared deadlines for student groups. A Telegram bot, a website and a read-only Telegram Web App use one PostgreSQL database.
 
-Author: Javoxir Yusupov (250122), Database Systems and Application Development, CAU.
+Author: Javoxir Yusupov. Database Systems and Application Development, CAU.
 
 ## What it does
 
