@@ -115,6 +115,77 @@ export function groupsService(db) {
         );
         return group;
       });
+    },
+
+    async listMembers(userId, groupId) {
+      const group = await getGroup(userId, groupId);
+      const { rows } = await db.query(
+        `SELECT u.user_id, u.full_name, u.username, gm.role, gm.owner_status
+         FROM group_member gm JOIN app_user u ON u.user_id = gm.user_id
+         WHERE gm.group_id = $1
+         ORDER BY CASE gm.role WHEN 'owner' THEN 1 WHEN 'teacher' THEN 2 ELSE 3 END, u.full_name`,
+        [group.group_id]
+      );
+      return rows;
+    },
+
+    async setRole(userId, groupId, targetId, role) {
+      return guarded(async () => {
+        if (role !== 'teacher' && role !== 'student') {
+          throw new AppError('The role must be teacher or student.');
+        }
+        const target = await memberOfOwnedGroup(userId, groupId, targetId);
+        await db.query(
+          "UPDATE group_member SET role = $3::text, owner_status = (owner_status AND $3::text = 'teacher') WHERE group_id = $1 AND user_id = $2",
+          [target.group_id, target.user_id, role]
+        );
+        return { ...target, role };
+      });
+    },
+
+    async setOwnerStatus(userId, groupId, targetId, enabled) {
+      return guarded(async () => {
+        const target = await memberOfOwnedGroup(userId, groupId, targetId);
+        if (target.role !== 'teacher') {
+          throw new AppError('Only a teacher can get owner status.');
+        }
+        await db.query(
+          'UPDATE group_member SET owner_status = $3 WHERE group_id = $1 AND user_id = $2',
+          [target.group_id, target.user_id, Boolean(enabled)]
+        );
+        return { ...target, owner_status: Boolean(enabled) };
+      });
+    },
+
+    async deleteGroup(userId, groupId) {
+      return guarded(async () => {
+        const group = await getGroup(userId, groupId);
+        if (!group.is_owner) {
+          throw new AppError('Only the owner can delete a group.');
+        }
+        await db.query('DELETE FROM student_group WHERE group_id = $1', [group.group_id]);
+        return group;
+      });
     }
   };
+
+  async function memberOfOwnedGroup(userId, groupId, targetId) {
+    const group = await getGroup(userId, groupId);
+    if (!group.is_owner) {
+      throw new AppError('Only the owner can manage roles and owner status.');
+    }
+    const { rows } = await db.query(
+      `SELECT gm.group_id, gm.user_id, gm.role, gm.owner_status, u.full_name
+       FROM group_member gm JOIN app_user u ON u.user_id = gm.user_id
+       WHERE gm.group_id = $1 AND gm.user_id = $2`,
+      [group.group_id, Number(targetId)]
+    );
+    if (!rows[0]) {
+      throw new AppError('This user is not a member of the group. Use /members to see the user ids.');
+    }
+    if (rows[0].role === 'owner') {
+      throw new AppError('The role of the owner cannot be changed.');
+    }
+    return rows[0];
+  }
 }

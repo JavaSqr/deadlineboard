@@ -86,6 +86,74 @@ export function assignmentsService(db) {
         );
         return fetchOne(client, userId, rows[0].assignment_id);
       }));
+    },
+
+    async editAssignment(userId, assignmentId, changes) {
+      return guarded(() => db.withUser(userId, async (client) => {
+        const current = await fetchOne(client, userId, Number(assignmentId));
+        if (!current.can_edit) {
+          throw new AppError('Only the author, the owner or a teacher with owner status can change this assignment.');
+        }
+        const sets = [];
+        const params = [current.assignment_id];
+        if (changes.title !== undefined) {
+          params.push(cleanTitle(changes.title));
+          sets.push(`title = $${params.length}`);
+        }
+        if (changes.description !== undefined) {
+          params.push(cleanDescription(changes.description));
+          sets.push(`description = $${params.length}`);
+        }
+        if (changes.deadline !== undefined) {
+          checkDeadline(changes.deadline);
+          params.push(changes.deadline);
+          sets.push(`deadline = $${params.length}`);
+        }
+        if (sets.length === 0) {
+          throw new AppError('Nothing to change.');
+        }
+        await client.query(`UPDATE assignment SET ${sets.join(', ')} WHERE assignment_id = $1`, params);
+        return fetchOne(client, userId, current.assignment_id);
+      }));
+    },
+
+    async deleteAssignment(userId, assignmentId) {
+      return guarded(() => db.withUser(userId, async (client) => {
+        const current = await fetchOne(client, userId, Number(assignmentId));
+        if (!current.can_delete) {
+          throw new AppError('Only the author, the owner or a teacher with owner status can delete this assignment.');
+        }
+        await client.query('UPDATE assignment SET deleted_at = now() WHERE assignment_id = $1', [current.assignment_id]);
+        return current;
+      }));
+    },
+
+    async confirmAssignment(userId, assignmentId) {
+      return guarded(() => db.withUser(userId, async (client) => {
+        const current = await fetchOne(client, userId, Number(assignmentId));
+        if (current.confirmed_by) {
+          throw new AppError('This assignment is already confirmed.');
+        }
+        if (!current.can_confirm) {
+          throw new AppError('Only a teacher or the owner can confirm an assignment.');
+        }
+        await client.query('UPDATE assignment SET confirmed_by = $2 WHERE assignment_id = $1', [current.assignment_id, userId]);
+        return fetchOne(client, userId, current.assignment_id);
+      }));
+    },
+
+    async assignmentHistory(userId, assignmentId) {
+      const current = await fetchOne(db, userId, Number(assignmentId));
+      const { rows } = await db.query(
+        `SELECT v.changed_at, u.full_name, u.username, v.field, v.old_value, v.new_value, cu.full_name AS confirmed_name
+         FROM assignment_revision v
+         JOIN app_user u ON u.user_id = v.changed_by
+         LEFT JOIN app_user cu ON cu.user_id = (CASE WHEN v.field = 'confirmed' THEN v.new_value::INT END)
+         WHERE v.assignment_id = $1
+         ORDER BY v.revision_id`,
+        [current.assignment_id]
+      );
+      return rows;
     }
   };
 }

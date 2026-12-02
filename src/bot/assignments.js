@@ -1,6 +1,7 @@
 import { InlineKeyboard } from 'grammy';
 import { parseDeadline } from '../time.js';
 import { assignmentDetails, assignmentList, chunk } from './format.js';
+import { actionKeyboard } from './keyboards.js';
 
 const DATE_HINT = 'Use YYYY-MM-DD HH:MM or DD.MM.YYYY HH:MM (Tashkent time).';
 
@@ -59,7 +60,7 @@ export function registerAssignments({ bot, command, service, flows }) {
       return ctx.reply('Use: /show id');
     }
     const assignment = await service.getAssignment(ctx.user.user_id, Number(ctx.match.trim()));
-    return ctx.reply(assignmentDetails(assignment, new Date()));
+    return ctx.reply(assignmentDetails(assignment, new Date()), { reply_markup: actionKeyboard(assignment) });
   });
 
   bot.on('message:text', async (ctx, next) => {
