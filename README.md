@@ -31,6 +31,7 @@ Edit `.env`:
 - `BOT_TOKEN`: token from @BotFather (leave empty to run only the website)
 - `PUBLIC_URL`: address of the website. The Web App needs an https address.
 - `SESSION_SECRET`: long random text
+- `DATABASE_SSL`: `1` for a hosted database that needs SSL, `0` for local
 - `DEV_LOGIN`: `1` allows `/dev-login?tg=<telegram id>` for local checks, keep `0` otherwise
 
 Create the database once, then create the tables and load the sample data:
@@ -52,6 +53,15 @@ npm start
 In the bot send `/start`. Use `/login` to get a link to the website and `/app` to open the Web App.
 
 For the Web App, Telegram needs an https address. For a local demo use a tunnel, for example `cloudflared tunnel --url http://localhost:3000`, and put the address in `PUBLIC_URL`.
+
+## Deploy
+
+The repository has a `render.yaml` for Render (free web service). Use any PostgreSQL 15 or newer with SSL, for example Supabase.
+
+1. Create the database and run the scripts once from your computer:
+   `DATABASE_URL=<connection string> DATABASE_SSL=1 node src/setup-db.js seed`
+2. On Render create a Blueprint from this repository and set `DATABASE_URL`, `BOT_TOKEN` and `PUBLIC_URL` (the address Render gives, https).
+3. A free service sleeps without visits; ping `/health` every 5 minutes so the bot and the reminders keep running.
 
 ## Database scripts
 
