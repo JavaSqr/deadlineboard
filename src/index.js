@@ -10,6 +10,10 @@ if (!config.databaseUrl) {
   throw new Error('DATABASE_URL is not set');
 }
 
+if (config.publicUrl.startsWith('https://') && config.sessionSecret === 'dev-secret') {
+  throw new Error('SESSION_SECRET is not set');
+}
+
 const db = createDb(config.databaseUrl);
 const service = createService(db);
 

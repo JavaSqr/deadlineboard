@@ -1,11 +1,12 @@
 import pg from 'pg';
 import { runSqlFile } from './sql-files.js';
+import { sslFor } from './db.js';
 
 const args = process.argv.slice(2);
 const reset = args.includes('reset');
 const seed = args.includes('seed');
 
-const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
+const client = new pg.Client({ connectionString: process.env.DATABASE_URL, ssl: sslFor() });
 await client.connect();
 try {
   if (reset) {

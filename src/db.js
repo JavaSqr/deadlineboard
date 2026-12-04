@@ -2,8 +2,12 @@ import pg from 'pg';
 
 pg.types.setTypeParser(20, (value) => Number(value));
 
-export function createDb(connectionString) {
-  const pool = new pg.Pool({ connectionString });
+export function sslFor(env = process.env) {
+  return env.DATABASE_SSL === '1' ? { rejectUnauthorized: false } : undefined;
+}
+
+export function createDb(connectionString, ssl = sslFor()) {
+  const pool = new pg.Pool({ connectionString, ssl });
 
   async function withUser(userId, work) {
     const client = await pool.connect();
