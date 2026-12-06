@@ -13,7 +13,7 @@ before(async () => {
   env = await createTestDatabase();
   chat = createBotHarness(env.service);
   const created = texts(await chat.say(...ALI, '/newgroup Course'));
-  const code = created.match(/Invite code: (\w{8})/)[1];
+  const code = created.match(/Invite code: <code>(\w{8})<\/code>/)[1];
   await chat.say(...ALI, '/newsubgroup 1 Maths');
   await chat.say(...BILAL, `/join ${code}`);
   await chat.say(...DINA, `/join ${code}`);
@@ -35,11 +35,11 @@ test('a student adds, a teacher confirms with the button', async () => {
   await chat.say(...DINA, '/add 2 | Essay | 2099-05-01 10:00');
   const shown = await chat.say(...DINA, '/show 1');
   const buttons = shown[0].reply_markup.inline_keyboard.flat().map((button) => button.text);
-  assert.deepEqual(buttons, ['History', 'Delete']);
+  assert.deepEqual(buttons, ['🕓 History', '🗑 Delete']);
   assert.match(texts(await chat.say(...DINA, '/confirm 1')), /Only a teacher/);
   const teacherView = await chat.say(...BILAL, '/show 1');
   const teacherButtons = teacherView[0].reply_markup.inline_keyboard.flat().map((button) => button.text);
-  assert.deepEqual(teacherButtons, ['Confirm', 'History', 'Delete']);
+  assert.deepEqual(teacherButtons, ['✅ Confirm', '🕓 History', '🗑 Delete']);
   assert.match(texts(await chat.press(...BILAL, 'conf:1')), /Confirmed\./);
 });
 
