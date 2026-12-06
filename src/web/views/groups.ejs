@@ -1,26 +1,45 @@
 <%- include('partials/head') %>
-<h1>Groups</h1>
-<% if (groups.length === 0) { %><p>You have no groups yet.</p><% } %>
-<ul class="groups">
-  <% groups.forEach((group) => { %>
-  <li class="<%= group.parent_group_id ? 'sub' : '' %>">
-    <a href="<%= base %>/groups/<%= group.group_id %>"><%= group.name %></a>
-    <span class="muted"><%= group.my_role %><%= group.invite_code ? ', code ' + group.invite_code : '' %></span>
-  </li>
+<div class="page-head">
+  <div>
+    <h1>Groups</h1>
+    <p>A group is a course, a subgroup is one subject inside it.</p>
+  </div>
+</div>
+<% const ids = groups.map((group) => group.group_id); %>
+<% if (groups.length === 0) { %>
+<div class="empty"><img src="/logo.svg" alt=""><p>You have no groups yet.</p></div>
+<% } else { %>
+<div class="tree">
+  <% groups.filter((group) => !group.parent_group_id || !ids.includes(group.parent_group_id)).forEach((group) => { %>
+  <div class="gcard">
+    <%- include('partials/grow', { group, sub: false, label: group.parent_group_id ? group.parent_name + ' / ' + group.name : group.name }) %>
+    <% groups.filter((child) => child.parent_group_id === group.group_id).forEach((child) => { %>
+    <%- include('partials/grow', { group: child, sub: true, label: child.name }) %>
+    <% }) %>
+  </div>
   <% }) %>
-</ul>
+</div>
+<% } %>
 <% if (!readonly) { %>
-<h2>Create a group</h2>
-<form method="post" action="<%= base %>/groups">
-  <input type="hidden" name="back" value="/groups">
-  <label>Name <input name="name" maxlength="100" required></label>
-  <button>Create</button>
-</form>
-<h2>Join with a code</h2>
-<form method="post" action="<%= base %>/groups/join">
-  <input type="hidden" name="back" value="/groups">
-  <label>Invite code <input name="code" maxlength="8" required></label>
-  <button>Join</button>
-</form>
+<div class="split" style="margin-top: 30px">
+  <div class="panel">
+    <h3>Create a group</h3>
+    <p>You become its owner and get an invite code.</p>
+    <form method="post" action="<%= base %>/groups" class="stack">
+      <input type="hidden" name="back" value="/groups">
+      <label>Name <input name="name" maxlength="100" required placeholder="CAU 3rd course"></label>
+      <button>Create</button>
+    </form>
+  </div>
+  <div class="panel">
+    <h3>Join with a code</h3>
+    <p>Ask the owner of the group for the 8-letter code.</p>
+    <form method="post" action="<%= base %>/groups/join" class="stack">
+      <input type="hidden" name="back" value="/groups">
+      <label>Invite code <input name="code" maxlength="8" required placeholder="K7Q2M9XD" class="mono" style="text-transform: uppercase"></label>
+      <button>Join</button>
+    </form>
+  </div>
+</div>
 <% } %>
 <%- include('partials/foot') %>

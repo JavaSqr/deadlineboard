@@ -69,7 +69,7 @@ before(async () => {
   env = await createTestDatabase();
   chat = createBotHarness(env.service, { publicUrl: config.publicUrl, sessionSecret: config.sessionSecret });
   const created = (await chat.say(1, 'Ali', '/newgroup Course'))[0].text;
-  const code = created.match(/Invite code: (\w{8})/)[1];
+  const code = created.match(/Invite code: <code>(\w{8})<\/code>/)[1];
   await chat.say(1, 'Ali', '/newsubgroup 1 Maths');
   await chat.say(2, 'Bilal', `/join ${code}`);
   await chat.say(3, 'Dina', `/join ${code}`);
@@ -229,7 +229,7 @@ test('the site cookie does not open the Web App and the other way round', async 
   const jar = cookieJar();
   await login(jar, dina.user_id);
   const app = await jar.fetch('/app/a/1');
-  assert.match(await app.text(), /telegram-web-app\.js/);
+  assert.match(await app.text(), /\/app\/auth/);
 });
 
 test('tokens are signed', () => {

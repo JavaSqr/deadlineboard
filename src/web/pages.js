@@ -17,6 +17,35 @@ function numberOrNull(value) {
   return /^\d+$/.test(String(value || '')) ? Number(value) : null;
 }
 
+const HOUR = 3600000;
+
+function urgency(deadline, now) {
+  const left = deadline.getTime() - now.getTime();
+  if (left <= 0) {
+    return 'over';
+  }
+  if (left < 24 * HOUR) {
+    return 'today';
+  }
+  return left < 72 * HOUR ? 'soon' : 'later';
+}
+
+function progress(item, now) {
+  const start = new Date(item.created_at).getTime();
+  const total = item.deadline.getTime() - start;
+  const part = total > 0 ? (now.getTime() - start) / total : 1;
+  return Math.round(Math.min(1, Math.max(0, part)) * 100);
+}
+
+function countdown(deadline, now) {
+  const [, time, word] = timeLeft(deadline, now).match(/^(.*) (left|overdue)$/);
+  return { time, word };
+}
+
+function initials(name) {
+  return String(name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0].toUpperCase()).join('');
+}
+
 export function makePages({ service, readonly, base }) {
   const router = express.Router();
 
@@ -29,7 +58,8 @@ export function makePages({ service, readonly, base }) {
     res.locals.user = req.user;
     res.locals.msg = req.query.msg || '';
     res.locals.err = req.query.err || '';
-    res.locals.helpers = { formatDate, timeLeft, toInputValue, groupPath, status, describeRevision };
+    res.locals.page = req.path;
+    res.locals.helpers = { formatDate, timeLeft, toInputValue, groupPath, status, describeRevision, urgency, progress, countdown, initials };
     next();
   });
 
@@ -63,13 +93,17 @@ export function makePages({ service, readonly, base }) {
     const groupId = numberOrNull(req.query.g);
     const [groups, items] = await Promise.all([service.listGroups(uid), service.listAssignments(uid, groupId)]);
     const now = new Date();
+    const upcoming = items.filter((item) => item.deadline > now);
+    const overdue = items.filter((item) => item.deadline <= now).reverse();
+    const within = (hours) => upcoming.filter((item) => item.deadline.getTime() - now.getTime() < hours * HOUR).length;
     res.render('index', {
       title: 'Deadlines',
       groups,
       groupId,
       now,
-      upcoming: items.filter((item) => item.deadline > now),
-      overdue: items.filter((item) => item.deadline <= now).reverse().slice(0, 10)
+      upcoming,
+      overdue: overdue.slice(0, 10),
+      stats: { overdue: overdue.length, day: within(24), week: within(24 * 7) }
     });
   });
 

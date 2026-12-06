@@ -23,6 +23,8 @@ createWeb({ service, config }).listen(config.port, () => {
 
 if (config.botToken) {
   const bot = createBot({ token: config.botToken, service, config });
+  await bot.init();
+  config.botUsername = bot.botInfo.username;
   await bot.api.setMyCommands(bot.menuCommands);
   if (config.publicUrl.startsWith('https://')) {
     await bot.api.setChatMenuButton({
