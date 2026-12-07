@@ -86,10 +86,13 @@ after(async () => {
   await env.drop();
 });
 
-test('without a session the site asks to sign in through the bot', async () => {
-  const response = await cookieJar().fetch('/');
+test('the landing page is public, the board asks to sign in through the bot', async () => {
+  const landing = await cookieJar().fetch('/');
+  assert.equal(landing.status, 200);
+  assert.match(await landing.text(), /on one board/);
+  const response = await cookieJar().fetch('/board');
   assert.equal(response.status, 401);
-  assert.match(await response.text(), /send \/login/);
+  assert.match(await response.text(), /send <code>\/login<\/code>/i);
 });
 
 test('health check answers without a session', async () => {
@@ -103,10 +106,12 @@ test('a bad or expired token is refused, a good one signs in', async () => {
   assert.equal((await jar.fetch('/login?t=abc')).status, 401);
   const old = signToken({ uid: dina.user_id }, config.sessionSecret, -5);
   assert.equal((await jar.fetch(`/login?t=${old}`)).status, 401);
-  await login(jar, dina.user_id);
-  const page = await jar.fetch('/');
+  const response = await jar.fetch(`/login?t=${signToken({ uid: dina.user_id }, config.sessionSecret, 600)}`);
+  assert.equal(response.headers.get('location'), '/board');
+  const page = await jar.fetch('/board');
   assert.equal(page.status, 200);
   assert.match(await page.text(), /Dina/);
+  assert.match(await (await jar.fetch('/')).text(), /Open your board/);
 });
 
 test('the bot /login link works on the site', async () => {
@@ -114,18 +119,18 @@ test('the bot /login link works on the site', async () => {
   const link = reply.match(/http:\/\/localhost(\S+)/)[1];
   const jar = cookieJar();
   assert.equal((await jar.fetch(link)).status, 302);
-  assert.equal((await jar.fetch('/')).status, 200);
+  assert.equal((await jar.fetch('/board')).status, 200);
 });
 
 test('a student adds an assignment on the website, a teacher confirms and edits it', async () => {
   const student = cookieJar();
   await login(student, dina.user_id);
-  const added = await student.post('/a', {
-    group: '2', title: 'Web essay <b>', deadline: '2099-03-04T10:15', description: 'two pages', back: '/'
+  const added = await student.post('/board/a', {
+    group: '2', title: 'Web essay <b>', deadline: '2099-03-04T10:15', description: 'two pages', back: '#/'
   });
   assert.equal(added.status, 302);
-  assert.match(added.headers.get('location'), /^\/a\/1\?msg=Added/);
-  const page = await (await student.fetch('/a/1')).text();
+  assert.match(added.headers.get('location'), /^\/board\?msg=Added.*#\/a\/1$/);
+  const page = await (await student.fetch('/board')).text();
   assert.match(page, /Web essay &lt;b&gt;/);
   assert.match(page, /2099-03-04 10:15/);
   assert.match(page, /not confirmed yet/);
@@ -133,14 +138,14 @@ test('a student adds an assignment on the website, a teacher confirms and edits 
 
   const teacher = cookieJar();
   await login(teacher, bilal.user_id);
-  assert.match(await (await teacher.fetch('/a/1')).text(), />Confirm</);
-  await teacher.post('/a/1/confirm', { back: '/a/1' });
-  assert.match(await (await teacher.fetch('/a/1')).text(), /confirmed by Bilal/);
+  assert.match(await (await teacher.fetch('/board')).text(), />Confirm</);
+  await teacher.post('/board/a/1/confirm', { back: '#/a/1' });
+  assert.match(await (await teacher.fetch('/board')).text(), /confirmed by Bilal/);
 
-  const denied = await teacher.post('/a/1/edit', { title: 'Hacked', deadline: '2099-03-04T10:15', description: '', back: '/a/1' });
-  assert.match(denied.headers.get('location'), /err=/);
-  await student.post('/a/1/edit', { title: 'Web essay', deadline: '2099-03-05T10:15', description: 'two pages', back: '/a/1' });
-  const history = await (await student.fetch('/a/1')).text();
+  const denied = await teacher.post('/board/a/1/edit', { title: 'Hacked', deadline: '2099-03-04T10:15', description: '', back: '#/a/1' });
+  assert.match(denied.headers.get('location'), /err=.*#\/a\/1$/);
+  await student.post('/board/a/1/edit', { title: 'Web essay', deadline: '2099-03-05T10:15', description: 'two pages', back: '#/a/1' });
+  const history = await (await student.fetch('/board')).text();
   assert.match(history, /moved the deadline from 2099-03-04 10:15 to 2099-03-05 10:15/);
   assert.match(history, /renamed &#34;Web essay &lt;b&gt;&#34; to &#34;Web essay&#34;/);
 });
@@ -149,36 +154,50 @@ test('saving a form without changes writes no history', async () => {
   const student = cookieJar();
   await login(student, dina.user_id);
   const before = (await env.service.assignmentHistory(dina.user_id, 1)).length;
-  await student.post('/a/1/edit', { title: 'Web essay', deadline: '2099-03-05T10:15', description: 'two pages', back: '/a/1' });
+  await student.post('/board/a/1/edit', { title: 'Web essay', deadline: '2099-03-05T10:15', description: 'two pages', back: '#/a/1' });
   assert.equal((await env.service.assignmentHistory(dina.user_id, 1)).length, before);
 });
 
-test('a wrong date and a missing assignment show friendly errors', async () => {
+test('a form sent by the page script gets the new board back without a redirect', async () => {
   const student = cookieJar();
   await login(student, dina.user_id);
-  const wrong = await student.post('/a', { group: '2', title: 'X', deadline: 'nope', back: '/' });
+  const response = await student.fetch('/board/a/1/edit', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', 'x-board': '1' },
+    body: new URLSearchParams({ title: 'Web essay', deadline: 'nope', description: '', back: '#/a/1' }).toString()
+  });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('x-hash'), '#/a/1');
+  const html = await response.text();
+  assert.match(html, /id="board"/);
+  assert.match(html, /The date is not valid/);
+});
+
+test('a wrong date, a missing assignment and an old link are handled', async () => {
+  const student = cookieJar();
+  await login(student, dina.user_id);
+  const wrong = await student.post('/board/a', { group: '2', title: 'X', deadline: 'nope', back: '#/' });
   assert.match(decodeURIComponent(wrong.headers.get('location')), /err=The date is not valid/);
-  const missing = await student.fetch('/a/999');
-  assert.equal(missing.status, 404);
-  assert.match(await missing.text(), /Assignment not found/);
+  const missing = await student.post('/board/a/999/confirm', { back: '#/a/999' });
+  assert.match(decodeURIComponent(missing.headers.get('location')), /err=Assignment not found/);
+  const old = await student.fetch('/a/1');
+  assert.equal(old.headers.get('location'), '/board#/a/1');
+  assert.equal((await student.fetch('/nothing-here')).status, 404);
 });
 
 test('groups: create, join by code, subgroup, roles and owner status', async () => {
   const owner = cookieJar();
   await login(owner, (await env.service.userByTelegram(1)).user_id);
-  await owner.post('/groups', { name: 'Second', back: '/groups' });
-  const list = await (await owner.fetch('/groups')).text();
-  assert.match(list, /Second/);
-  await owner.post('/groups/1/owner', { user: String(bilal.user_id), enabled: 'on', back: '/groups/1' });
-  const members = await (await owner.fetch('/groups/1')).text();
-  assert.match(members, /teacher with owner status/);
+  await owner.post('/board/groups', { name: 'Second', back: '#/groups' });
+  assert.match(await (await owner.fetch('/board')).text(), /Second/);
+  await owner.post('/board/groups/1/owner', { user: String(bilal.user_id), enabled: 'on', back: '#/g/1' });
+  assert.match(await (await owner.fetch('/board')).text(), /teacher with owner status/);
   const student = cookieJar();
   await login(student, dina.user_id);
-  const denied = await student.post('/groups/1/role', { user: String(bilal.user_id), role: 'student', back: '/groups/1' });
+  const denied = await student.post('/board/groups/1/role', { user: String(bilal.user_id), role: 'student', back: '#/g/1' });
   assert.match(decodeURIComponent(denied.headers.get('location')), /Only the owner/);
-  const studentPage = await (await student.fetch('/groups/1')).text();
-  assert.doesNotMatch(studentPage, /Delete group/);
-  assert.match(await (await owner.fetch('/groups/1')).text(), /Delete group/);
+  assert.doesNotMatch(await (await student.fetch('/board')).text(), /Delete group/);
+  assert.match(await (await owner.fetch('/board')).text(), /Delete group/);
 });
 
 test('initData is checked: right token, wrong token, old data', () => {
@@ -213,10 +232,8 @@ test('the Web App is read only', async () => {
 
   const page = await (await jar.fetch('/app')).text();
   assert.match(page, /Web essay/);
+  assert.match(page, /History/);
   assert.doesNotMatch(page, /<form/);
-  const detail = await (await jar.fetch('/app/a/1')).text();
-  assert.match(detail, /History/);
-  assert.doesNotMatch(detail, /<form/);
 
   for (const path of ['/app/a', '/app/a/1/delete', '/app/a/1/confirm', '/app/a/1/edit', '/app/groups']) {
     const response = await jar.post(path, { title: 'x' });
@@ -228,7 +245,7 @@ test('the Web App is read only', async () => {
 test('the site cookie does not open the Web App and the other way round', async () => {
   const jar = cookieJar();
   await login(jar, dina.user_id);
-  const app = await jar.fetch('/app/a/1');
+  const app = await jar.fetch('/app');
   assert.match(await app.text(), /\/app\/auth/);
 });
 

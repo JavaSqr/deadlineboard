@@ -1,0 +1,59 @@
+<%- include('partials/head', { bodyClass: 'landing' }) %>
+<% const bot = botName ? 'https://t.me/' + botName : '/login'; %>
+<div class="land">
+  <header class="land-top">
+    <a class="mark" href="/"><img src="/logo.svg" alt="" width="28" height="28"><span>DeadlineBoard</span></a>
+    <% if (signedIn) { %>
+    <a class="plain" href="/board">Your board</a>
+    <% } else { %>
+    <a class="plain" href="/login">Sign in</a>
+    <% } %>
+  </header>
+
+  <main class="land-main">
+    <section class="pitch">
+      <p class="pre">A Telegram bot and a website for student groups</p>
+      <h1>Every deadline<br>of your group,<br><span class="dead">on one board.</span></h1>
+      <p class="lead">Anyone in the group can add a deadline. A teacher confirms it. The bot writes to you before it is too late.</p>
+      <dl class="how">
+        <div><dt>Add</dt><dd>Send <code>/add</code> to the bot, or use the form on the website.</dd></div>
+        <div><dt>Confirm</dt><dd>A teacher marks it as real, so nobody follows a rumour.</dd></div>
+        <div><dt>Remind</dt><dd>You choose when the bot reminds you: a day before, an hour before.</dd></div>
+      </dl>
+      <div class="cta">
+        <a class="btn big" href="<%= bot %>">Open in Telegram</a>
+        <a class="btn big quiet" href="<%= signedIn ? '/board' : '/login' %>"><%= signedIn ? 'Open your board' : 'Sign in on the website' %></a>
+      </div>
+    </section>
+
+    <figure class="demo" aria-hidden="true">
+      <div class="win">
+        <div class="win-bar"><span>Deadlines</span><span>CAU 3rd course</span></div>
+        <p class="summary"><b class="red">1</b> overdue · <b>2</b> due in 24 hours · <b>4</b> due in 7 days</p>
+        <div class="day over"><h3>Overdue</h3></div>
+        <div class="row u-over"><time class="clock">8 Dec</time><span class="what"><span class="title">Quiz 2: graphs</span><span class="meta">Discrete Maths</span></span><span class="left">1d 6h late</span></div>
+        <div class="now"><span>now 12:00</span></div>
+        <div class="day"><h3>Today <span>Wed 9 Dec</span></h3></div>
+        <div class="row u-day"><time class="clock">18:00</time><span class="what"><span class="title">Lab 7: joins and views</span><span class="meta">Database Systems</span></span><span class="left">6h 0m</span></div>
+        <div class="row u-day"><time class="clock">23:59</time><span class="what"><span class="title">Read chapter 9</span><span class="meta">Data Structures<span class="tag">unconfirmed</span></span></span><span class="left">11h 59m</span></div>
+        <div class="day"><h3>Fri 11 Dec</h3></div>
+        <div class="row u-soon"><time class="clock">10:00</time><span class="what"><span class="title">Midterm review</span><span class="meta">Discrete Maths</span></span><span class="left">1d 22h</span></div>
+        <div class="day"><h3>Mon 14 Dec</h3></div>
+        <div class="row u-later"><time class="clock">09:00</time><span class="what"><span class="title">Project proposal</span><span class="meta">Database Systems</span></span><span class="left">4d 21h</span></div>
+      </div>
+      <div class="msg">
+        <p class="msg-from">DeadlineBoard</p>
+        <p><b>Reminder</b></p>
+        <p>Lab 7: joins and views<br><i>CAU 3rd course / Database Systems</i></p>
+        <p><b>3h 0m left</b> · today 18:00</p>
+      </div>
+    </figure>
+  </main>
+
+  <footer class="land-foot">
+    <span>Database Systems course project, CAU Tashkent, 2026</span>
+    <span>Node.js · PostgreSQL · Telegram</span>
+  </footer>
+</div>
+</body>
+</html>

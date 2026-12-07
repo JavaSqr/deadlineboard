@@ -2,32 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0b0b0c">
-<title><%= title %> - DeadlineBoard</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#100f0e">
+<meta name="description" content="Shared deadlines for student groups: a Telegram bot and a website on one PostgreSQL database.">
+<title><%= title === 'DeadlineBoard' ? title : title + ' - DeadlineBoard' %></title>
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600&display=swap">
-<link rel="stylesheet" href="/style.css">
-<% if (base === '/app') { %>
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
-<% } %>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/style.css?v=6">
+<% if (locals.telegram) { %><script src="https://telegram.org/js/telegram-web-app.js"></script><% } %>
 </head>
-<body class="<%= base === '/app' ? 'in-app' : '' %>">
-<header class="top">
-  <div class="top-in">
-    <a class="brand" href="<%= base %>/"><img src="/logo.svg" alt=""><span>Deadline<b>Board</b></span></a>
-    <% if (user) { %>
-    <nav class="nav">
-      <a href="<%= base %>/" class="<%= locals.page === '/' || /^\/a\//.test(locals.page || '') ? 'on' : '' %>">Deadlines</a>
-      <a href="<%= base %>/groups" class="<%= /^\/groups/.test(locals.page || '') ? 'on' : '' %>">Groups</a>
-    </nav>
-    <span class="who"><span class="name"><%= user.full_name %></span><% if (!base) { %> <a href="/logout">Log out</a><% } %></span>
-    <% } %>
-  </div>
-</header>
-<main>
-<% if (msg) { %><p class="note"><%= msg %></p><% } %>
-<% if (err) { %><p class="note error"><%= err %></p><% } %>
+<body class="<%= locals.bodyClass || '' %>">

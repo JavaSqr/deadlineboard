@@ -1,0 +1,253 @@
+<%- include('partials/head', { bodyClass: readonly ? 'in-app' : '', telegram: readonly }) %>
+<% const back = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>'; %>
+<header class="bar">
+  <div class="bar-in">
+    <a class="mark" href="#/"><img src="/logo.svg" alt="" width="26" height="26"><span>DeadlineBoard</span></a>
+    <nav class="tabs">
+      <a href="#/" data-tab="deadlines" class="on">Deadlines</a>
+      <a href="#/groups" data-tab="groups">Groups</a>
+    </nav>
+    <div class="me"><span class="me-name"><%= user.full_name %></span><% if (!readonly) { %><a href="/logout">Log out</a><% } %></div>
+  </div>
+</header>
+
+<main id="board" class="page" data-base="<%= base %>">
+  <% if (msg) { %><p class="flash" data-flash><%= msg %></p><% } %>
+  <% if (err) { %><p class="flash err" data-flash><%= err %></p><% } %>
+
+  <section class="view on" data-view="deadlines" data-title="Deadlines">
+    <div class="head">
+      <h1>Deadlines <small data-filter-name></small></h1>
+      <% if (!readonly && groups.length) { %><button type="button" class="btn" data-toggle="add">Add deadline</button><% } %>
+    </div>
+    <p class="summary" data-summary>
+      <% const parts = []; %>
+      <% if (summary.over) parts.push('<b class="red">' + summary.over + '</b> overdue'); %>
+      <% if (summary.day) parts.push('<b>' + summary.day + '</b> due in 24 hours'); %>
+      <% if (summary.week) parts.push('<b>' + summary.week + '</b> due in 7 days'); %>
+      <%- parts.length ? parts.join(' · ') : 'Nothing due in the next 7 days.' %>
+    </p>
+
+    <% if (!readonly && groups.length) { %>
+    <form method="post" action="<%= base %>/a" class="form" data-panel="add" hidden>
+      <input type="hidden" name="back" value="#/">
+      <div class="two">
+        <label>Group
+          <select name="group" required>
+            <% groups.forEach((group) => { %><option value="<%= group.group_id %>"><%= group.label %></option><% }) %>
+          </select>
+        </label>
+        <label>Deadline, Tashkent time <input type="datetime-local" name="deadline" required></label>
+      </div>
+      <label>Title <input name="title" maxlength="150" required placeholder="Lab 7: joins and views"></label>
+      <label>Description <textarea name="description" rows="2" placeholder="Optional"></textarea></label>
+      <div class="form-actions">
+        <button class="btn">Add</button>
+        <button type="button" class="link" data-toggle="add">Cancel</button>
+      </div>
+    </form>
+    <% } %>
+
+    <% if (groups.length > 1) { %>
+    <nav class="filters">
+      <a href="#/" data-filter="">All</a>
+      <% groups.forEach((group) => { %><a href="#/in/<%= group.group_id %>" data-filter="<%= group.group_id %>" title="<%= group.label %>"><%= group.parent_name ? group.name : group.label %></a><% }) %>
+    </nav>
+    <% } %>
+
+    <div class="list">
+      <% if (overdue.length) { %>
+      <div class="day over" data-block><h3>Overdue</h3>
+        <% overdue.forEach((item) => { %><%- include('partials/row', { item }) %><% }) %>
+        <button type="button" class="link more" data-more hidden></button>
+      </div>
+      <% } %>
+      <div class="now"><span>now <time data-now><%= nowClock %></time></span></div>
+      <% days.forEach((day) => { %>
+      <div class="day<%= day.label === 'Today' ? ' today' : '' %>" data-block><h3><%= day.label %><% if (day.label === 'Today' || day.label === 'Tomorrow') { %> <span><%= day.date %></span><% } %></h3>
+        <% day.items.forEach((item) => { %><%- include('partials/row', { item }) %><% }) %>
+      </div>
+      <% }) %>
+    </div>
+    <p class="empty" data-empty <%= upcoming.length || overdue.length ? 'hidden' : '' %>>
+      <% if (groups.length) { %>No deadlines here yet.<% if (!readonly) { %> Add the first one with the button above.<% } %><% } else { %>You are not in a group yet. Open <a href="#/groups">Groups</a> to create one or join with a code.<% } %>
+    </p>
+  </section>
+
+  <% items.forEach((item) => { %>
+  <section class="view detail u-<%= item.u %>" data-view="a/<%= item.assignment_id %>" data-title="<%= item.title %>">
+    <a class="back" href="#/"><%- back %>All deadlines</a>
+    <p class="path"><a href="#/in/<%= item.group_id %>"><%= item.path %></a> · #<%= item.assignment_id %></p>
+    <h1><%= item.title %></h1>
+    <div class="count"><span class="big" data-big data-deadline="<%= item.deadline.getTime() %>"><%= item.left %></span><span class="word" data-word><%= item.word %></span></div>
+    <div class="track"><i style="width: <%= item.progress %>%"></i></div>
+    <div class="ends"><span>added <%= helpers.formatDate(new Date(item.created_at)) %></span><span>due <%= helpers.formatDate(item.deadline) %></span></div>
+    <dl class="facts">
+      <dt>Deadline</dt><dd><%= helpers.formatDate(item.deadline) %> <span class="muted">Tashkent time</span></dd>
+      <dt>Status</dt><dd class="<%= item.confirmed_by ? '' : 'warn' %>"><%= helpers.status(item) %><%= item.confirmed_name ? ' by ' + item.confirmed_name : '' %></dd>
+      <dt>Added by</dt><dd><%= item.created_name %></dd>
+    </dl>
+    <% if (item.description) { %><p class="desc"><%= item.description %></p><% } %>
+
+    <% if (!readonly && (item.can_confirm || item.can_edit || item.can_delete)) { %>
+    <div class="actions">
+      <% if (item.can_confirm) { %>
+      <form method="post" action="<%= base %>/a/<%= item.assignment_id %>/confirm">
+        <input type="hidden" name="back" value="#/a/<%= item.assignment_id %>">
+        <button class="btn">Confirm</button>
+      </form>
+      <% } %>
+      <% if (item.can_edit) { %><button type="button" class="btn quiet" data-toggle="edit-<%= item.assignment_id %>">Edit</button><% } %>
+      <% if (item.can_delete) { %>
+      <form method="post" action="<%= base %>/a/<%= item.assignment_id %>/delete" data-confirm="Delete this assignment?">
+        <input type="hidden" name="back" value="#/a/<%= item.assignment_id %>">
+        <button class="link danger">Delete</button>
+      </form>
+      <% } %>
+    </div>
+    <% if (item.can_edit) { %>
+    <form method="post" action="<%= base %>/a/<%= item.assignment_id %>/edit" class="form" data-panel="edit-<%= item.assignment_id %>" hidden>
+      <input type="hidden" name="back" value="#/a/<%= item.assignment_id %>">
+      <div class="two">
+        <label>Title <input name="title" maxlength="150" value="<%= item.title %>" required></label>
+        <label>Deadline, Tashkent time <input type="datetime-local" name="deadline" value="<%= helpers.toInputValue(item.deadline) %>" required></label>
+      </div>
+      <label>Description <textarea name="description" rows="3"><%= item.description || '' %></textarea></label>
+      <div class="form-actions">
+        <button class="btn">Save</button>
+        <button type="button" class="link" data-toggle="edit-<%= item.assignment_id %>">Cancel</button>
+      </div>
+    </form>
+    <% } %>
+    <% } %>
+
+    <h2>History</h2>
+    <ol class="hist">
+      <% item.history.forEach((row) => { %>
+      <li><time><%= helpers.formatDate(row.changed_at) %></time><span><b><%= row.full_name %></b><%= row.username ? ' (@' + row.username + ')' : '' %> <%= helpers.describeRevision(row) %><%= row.confirmed_name && row.confirmed_name !== row.full_name ? ' (' + row.confirmed_name + ')' : '' %></span></li>
+      <% }) %>
+    </ol>
+  </section>
+  <% }) %>
+
+  <section class="view" data-view="groups" data-title="Groups">
+    <div class="head"><h1>Groups</h1></div>
+    <p class="summary">A group is a course. A subgroup is one subject inside it.</p>
+    <% if (tree.length) { %>
+    <ul class="glist">
+      <% tree.forEach(({ group, children }) => { %>
+      <li><a href="#/g/<%= group.group_id %>"><span class="gname"><%= group.label %></span><span class="gmeta"><%= group.my_role %> · <%= group.count %> upcoming</span></a></li>
+      <% children.forEach((child) => { %>
+      <li class="sub"><a href="#/g/<%= child.group_id %>"><span class="gname"><%= child.name %></span><span class="gmeta"><%= child.count %> upcoming</span></a></li>
+      <% }) %>
+      <% }) %>
+    </ul>
+    <% } else { %>
+    <p class="empty">You have no groups yet.</p>
+    <% } %>
+    <% if (!readonly) { %>
+    <div class="cols">
+      <form method="post" action="<%= base %>/groups" class="form">
+        <input type="hidden" name="back" value="#/groups">
+        <h3>Create a group</h3>
+        <p class="hint">You become its owner and get an invite code.</p>
+        <label>Name <input name="name" maxlength="100" required placeholder="CAU 3rd course"></label>
+        <div class="form-actions"><button class="btn quiet">Create</button></div>
+      </form>
+      <form method="post" action="<%= base %>/groups/join" class="form">
+        <input type="hidden" name="back" value="#/groups">
+        <h3>Join with a code</h3>
+        <p class="hint">Ask the owner of the group for the 8-letter code.</p>
+        <label>Invite code <input name="code" maxlength="8" required placeholder="K7Q2M9XD" class="code-input" autocomplete="off"></label>
+        <div class="form-actions"><button class="btn quiet">Join</button></div>
+      </form>
+    </div>
+    <% } %>
+  </section>
+
+  <% groups.forEach((group) => { %>
+  <% const manage = !readonly && group.is_owner && !group.parent_group_id; %>
+  <section class="view" data-view="g/<%= group.group_id %>" data-title="<%= group.label %>">
+    <a class="back" href="#/groups"><%- back %>All groups</a>
+    <% if (group.parent_name) { %><p class="path"><a href="#/g/<%= group.parent_group_id %>"><%= group.parent_name %></a> /</p><% } %>
+    <div class="head<%= group.parent_name ? '' : ' spaced' %>">
+      <h1><%= group.name %></h1>
+      <a class="btn quiet" href="#/in/<%= group.group_id %>">Deadlines (<%= group.count %>)</a>
+    </div>
+    <p class="summary">You are <%= group.my_role === 'owner' ? 'the owner' : 'a ' + group.my_role %> here.</p>
+    <% if (group.invite_code) { %>
+    <div class="invite"><span>Invite code</span><code><%= group.invite_code %></code><button type="button" class="link" data-copy="<%= group.invite_code %>">Copy</button></div>
+    <% } %>
+
+    <% if (group.children.length) { %>
+    <h2>Subgroups</h2>
+    <ul class="glist">
+      <% group.children.forEach((child) => { %>
+      <li><a href="#/g/<%= child.group_id %>"><span class="gname"><%= child.name %></span><span class="gmeta"><%= child.count %> upcoming</span></a></li>
+      <% }) %>
+    </ul>
+    <% } %>
+    <% if (!readonly && group.is_manager && !group.parent_group_id) { %>
+    <form method="post" action="<%= base %>/groups/<%= group.group_id %>/sub" class="inline-form">
+      <input type="hidden" name="back" value="#/g/<%= group.group_id %>">
+      <input name="name" maxlength="100" required placeholder="New subgroup, for example Database Systems" aria-label="Subgroup name">
+      <button class="btn quiet">Add subgroup</button>
+    </form>
+    <% } %>
+
+    <h2>Members <small><%= group.members.length %></small></h2>
+    <% if (group.parent_name) { %><p class="hint">Members and roles come from <%= group.parent_name %>.</p><% } %>
+    <div class="members">
+      <% group.members.forEach((member) => { %>
+      <div class="member">
+        <span class="who"><%= member.full_name %><small><%= member.username ? '@' + member.username + ' · ' : '' %>id <%= member.user_id %></small></span>
+        <span class="role <%= member.role %>"><%= member.owner_status ? 'teacher with owner status' : member.role %></span>
+        <% if (manage && member.role !== 'owner') { %>
+        <div class="manage">
+          <form method="post" action="<%= base %>/groups/<%= group.group_id %>/role">
+            <input type="hidden" name="back" value="#/g/<%= group.group_id %>">
+            <input type="hidden" name="user" value="<%= member.user_id %>">
+            <select name="role" aria-label="Role">
+              <option value="student" <%= member.role === 'student' ? 'selected' : '' %>>student</option>
+              <option value="teacher" <%= member.role === 'teacher' ? 'selected' : '' %>>teacher</option>
+            </select>
+            <button class="btn quiet small">Set</button>
+          </form>
+          <% if (member.role === 'teacher') { %>
+          <form method="post" action="<%= base %>/groups/<%= group.group_id %>/owner">
+            <input type="hidden" name="back" value="#/g/<%= group.group_id %>">
+            <input type="hidden" name="user" value="<%= member.user_id %>">
+            <label class="check"><input type="checkbox" name="enabled" <%= member.owner_status ? 'checked' : '' %>> owner status</label>
+            <button class="btn quiet small">Save</button>
+          </form>
+          <% } %>
+        </div>
+        <% } %>
+      </div>
+      <% }) %>
+    </div>
+
+    <% if (!readonly && group.is_owner) { %>
+    <div class="danger-zone">
+      <div>
+        <h3>Delete this group</h3>
+        <p class="hint">Subgroups, assignments and history go with it. This cannot be undone.</p>
+      </div>
+      <form method="post" action="<%= base %>/groups/<%= group.group_id %>/delete" data-confirm="Delete this group with all its subgroups, assignments and history?">
+        <input type="hidden" name="back" value="#/g/<%= group.group_id %>">
+        <button class="btn danger">Delete group</button>
+      </form>
+    </div>
+    <% } %>
+  </section>
+  <% }) %>
+
+  <section class="view" data-view="missing" data-title="Not found">
+    <a class="back" href="#/"><%- back %>All deadlines</a>
+    <div class="head spaced"><h1>Not found</h1></div>
+    <p class="summary">This assignment or group does not exist, or you are not in its group.</p>
+  </section>
+</main>
+<script src="/board.js?v=6"></script>
+</body>
+</html>

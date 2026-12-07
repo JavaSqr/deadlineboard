@@ -7,13 +7,17 @@ export function sslFor(env = process.env) {
 }
 
 export function createDb(connectionString, ssl = sslFor()) {
-  const pool = new pg.Pool({ connectionString, ssl });
+  const pool = new pg.Pool({ connectionString, ssl, idleTimeoutMillis: 300000, keepAlive: true });
+  pool.on('error', (error) => console.error(`database: ${error.message}`));
 
   async function withUser(userId, work) {
+    const id = Number(userId);
+    if (!Number.isInteger(id)) {
+      throw new Error('Bad user id');
+    }
     const client = await pool.connect();
     try {
-      await client.query('BEGIN');
-      await client.query("SELECT set_config('app.user_id', $1, true)", [String(userId)]);
+      await client.query(`BEGIN; SELECT set_config('app.user_id', '${id}', true)`);
       const result = await work(client);
       await client.query('COMMIT');
       return result;

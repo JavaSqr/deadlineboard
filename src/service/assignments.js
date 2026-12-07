@@ -142,6 +142,22 @@ export function assignmentsService(db) {
       }));
     },
 
+    async allHistory(userId) {
+      const { rows } = await db.query(
+        `SELECT v.assignment_id, v.changed_at, u.full_name, u.username, v.field, v.old_value, v.new_value,
+                cu.full_name AS confirmed_name
+         FROM assignment_revision v
+         JOIN assignment a ON a.assignment_id = v.assignment_id
+         CROSS JOIN LATERAL group_access(a.group_id, $1) acc
+         JOIN app_user u ON u.user_id = v.changed_by
+         LEFT JOIN app_user cu ON cu.user_id = (CASE WHEN v.field = 'confirmed' THEN v.new_value::INT END)
+         WHERE a.deleted_at IS NULL AND acc.is_member
+         ORDER BY v.revision_id`,
+        [userId]
+      );
+      return rows;
+    },
+
     async assignmentHistory(userId, assignmentId) {
       const current = await fetchOne(db, userId, Number(assignmentId));
       const { rows } = await db.query(

@@ -19,11 +19,11 @@ One place for the deadlines of a course. Bot for fast use and reminders, website
 
 ## 3. Website (1 min)
 
-Send `/login`, open the link. Show the list, one assignment with its history, add and edit forms, groups and members page. Show that the owner sees the invite code and the delete button, a student does not.
+Open the landing page first. Send `/login`, open the link. Show the board: the list, one assignment with its history, add and edit forms, groups and members page. Show that the owner sees the invite code and the delete button, a student does not.
 
 ## 4. Web App (30 s)
 
-Send `/app`. The same pages, no forms. A POST to `/app/...` gives 403.
+Send `/app`. The same board, no forms. A POST to `/app/...` gives 403.
 
 ## 5. Database in pgAdmin (2 min)
 
