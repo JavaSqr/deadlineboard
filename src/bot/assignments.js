@@ -3,17 +3,19 @@ import { parseDeadline } from '../time.js';
 import { assignmentDetails, assignmentList, chunk } from './format.js';
 import { actionKeyboard } from './keyboards.js';
 
-const DATE_HINT = 'Use YYYY-MM-DD HH:MM or DD.MM.YYYY HH:MM (Tashkent time).';
+function dateHint(ctx) {
+  return `Use YYYY-MM-DD HH:MM or DD.MM.YYYY HH:MM (${ctx.user.time_zone.replace(/_/g, ' ')} time, change it with /timezone).`;
+}
 
 export function registerAssignments({ bot, command, service, flows }) {
   async function create(ctx, groupId, title, dateText, description) {
-    const deadline = parseDeadline(dateText);
+    const deadline = parseDeadline(dateText, ctx.user.time_zone);
     if (!deadline) {
-      return ctx.reply(`⚠️ The date is not valid. ${DATE_HINT}`);
+      return ctx.reply(`⚠️ The date is not valid. ${dateHint(ctx)}`);
     }
     const assignment = await service.addAssignment(ctx.user.user_id, { groupId, title, description, deadline });
     const note = assignment.confirmed_by ? '' : '\n\n<i>A teacher still has to confirm it.</i>';
-    return ctx.reply(`✅ <b>Added.</b>\n\n${assignmentDetails(assignment, new Date())}${note}`, { reply_markup: actionKeyboard(assignment) });
+    return ctx.reply(`✅ <b>Added.</b>\n\n${assignmentDetails(assignment, new Date(), ctx.user.time_zone)}${note}`, { reply_markup: actionKeyboard(assignment) });
   }
 
   command('add', '[group_id | title | date | description]', 'Add an assignment', async (ctx) => {
@@ -49,7 +51,7 @@ export function registerAssignments({ bot, command, service, flows }) {
 
   async function sendList(ctx, groupId) {
     const assignments = await service.listAssignments(ctx.user.user_id, groupId);
-    for (const piece of chunk(assignmentList(assignments, new Date()))) {
+    for (const piece of chunk(assignmentList(assignments, new Date(), ctx.user.time_zone))) {
       await ctx.reply(piece);
     }
   }
@@ -69,7 +71,7 @@ export function registerAssignments({ bot, command, service, flows }) {
       return ctx.reply('Use: /show id');
     }
     const assignment = await service.getAssignment(ctx.user.user_id, Number(ctx.match.trim()));
-    return ctx.reply(assignmentDetails(assignment, new Date()), { reply_markup: actionKeyboard(assignment) });
+    return ctx.reply(assignmentDetails(assignment, new Date(), ctx.user.time_zone), { reply_markup: actionKeyboard(assignment) });
   });
 
   bot.on('message:text', async (ctx, next) => {
@@ -80,11 +82,11 @@ export function registerAssignments({ bot, command, service, flows }) {
     const text = ctx.message.text.trim();
     if (flow.step === 'title') {
       flows.set(ctx.from.id, { ...flow, step: 'deadline', title: text });
-      return ctx.reply(`📅 When is the deadline?\n<i>${DATE_HINT}</i>`);
+      return ctx.reply(`📅 When is the deadline?\n<i>${dateHint(ctx)}</i>`);
     }
     if (flow.step === 'deadline') {
-      if (!parseDeadline(text)) {
-        return ctx.reply(`⚠️ The date is not valid. ${DATE_HINT}`);
+      if (!parseDeadline(text, ctx.user.time_zone)) {
+        return ctx.reply(`⚠️ The date is not valid. ${dateHint(ctx)}`);
       }
       flows.set(ctx.from.id, { ...flow, step: 'description', deadlineText: text });
       return ctx.reply('📝 Send a description, or "-" for none.');

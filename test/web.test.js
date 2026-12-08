@@ -200,6 +200,33 @@ test('groups: create, join by code, subgroup, roles and owner status', async () 
   assert.match(await (await owner.fetch('/board')).text(), /Delete group/);
 });
 
+test('the time zone follows the device until the user picks one', async () => {
+  const student = cookieJar();
+  await login(student, dina.user_id);
+  await student.post('/board/zone/sync', { zone: 'Europe/London', back: '#/' });
+  let page = await (await student.fetch('/board')).text();
+  assert.match(page, /data-zone="Europe\/London"/);
+  assert.match(page, /moved the deadline from 2099-03-04 05:15 to 2099-03-05 05:15/);
+
+  await student.post('/board/zone', { zone: 'Asia/Tokyo', back: '#/settings' });
+  await student.post('/board/zone/sync', { zone: 'Europe/Paris', back: '#/' });
+  page = await (await student.fetch('/board')).text();
+  assert.match(page, /Asia\/Tokyo, UTC\+9/);
+  assert.match(page, /set by you/);
+
+  await student.post('/board/a', { group: '2', title: 'Tokyo test', deadline: '2099-06-01T09:00', back: '#/' });
+  const added = (await env.service.listAssignments(dina.user_id)).find((item) => item.title === 'Tokyo test');
+  assert.equal(added.deadline.toISOString(), '2099-06-01T00:00:00.000Z');
+
+  const wrong = await student.post('/board/zone', { zone: 'Mars/Base', back: '#/settings' });
+  assert.match(decodeURIComponent(wrong.headers.get('location')), /err=Unknown time zone/);
+
+  await student.post('/board/zone', { zone: 'auto', device: 'Asia/Tashkent', back: '#/settings' });
+  const user = await env.service.userById(dina.user_id);
+  assert.equal(user.time_zone, 'Asia/Tashkent');
+  assert.equal(user.zone_auto, true);
+});
+
 test('initData is checked: right token, wrong token, old data', () => {
   assert.equal(checkInitData(initDataFor(3), BOT_TOKEN).id, 3);
   assert.equal(checkInitData(initDataFor(3, 0, '999:other'), BOT_TOKEN), null);
@@ -235,10 +262,11 @@ test('the Web App is read only', async () => {
   assert.match(page, /History/);
   assert.doesNotMatch(page, /<form/);
 
-  for (const path of ['/app/a', '/app/a/1/delete', '/app/a/1/confirm', '/app/a/1/edit', '/app/groups']) {
+  for (const path of ['/app/a', '/app/a/1/delete', '/app/a/1/confirm', '/app/a/1/edit', '/app/groups', '/app/zone']) {
     const response = await jar.post(path, { title: 'x' });
     assert.equal(response.status, 403, path);
   }
+  assert.equal((await jar.post('/app/zone/sync', { zone: 'Asia/Tashkent', back: '#/' })).status, 302);
   assert.equal((await env.service.getAssignment(dina.user_id, 1)).title, 'Web essay');
 });
 

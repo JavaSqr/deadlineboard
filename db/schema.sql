@@ -5,6 +5,8 @@ CREATE TABLE app_user (
     username     VARCHAR(64),
     quiet_from   TIME,
     quiet_to     TIME,
+    time_zone    VARCHAR(64)  NOT NULL DEFAULT 'Asia/Tashkent',
+    zone_auto    BOOLEAN      NOT NULL DEFAULT TRUE,
     CHECK ((quiet_from IS NULL) = (quiet_to IS NULL))
 );
 
@@ -144,7 +146,7 @@ CREATE TRIGGER trg_assignment_guard BEFORE UPDATE ON assignment
 CREATE FUNCTION assignment_audit() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
     uid INT := COALESCE(current_app_user(), NEW.created_by);
-    fmt TEXT := 'YYYY-MM-DD HH24:MI';
+    fmt TEXT := 'YYYY-MM-DD"T"HH24:MI"Z"';
 BEGIN
     IF TG_OP = 'INSERT' THEN
         INSERT INTO assignment_revision (assignment_id, changed_by, field, new_value)
@@ -162,7 +164,7 @@ BEGIN
     IF NEW.deadline IS DISTINCT FROM OLD.deadline THEN
         INSERT INTO assignment_revision (assignment_id, changed_by, field, old_value, new_value)
         VALUES (NEW.assignment_id, uid, 'deadline',
-                to_char(OLD.deadline AT TIME ZONE 'Asia/Tashkent', fmt), to_char(NEW.deadline AT TIME ZONE 'Asia/Tashkent', fmt));
+                to_char(OLD.deadline AT TIME ZONE 'UTC', fmt), to_char(NEW.deadline AT TIME ZONE 'UTC', fmt));
     END IF;
     IF NEW.confirmed_by IS DISTINCT FROM OLD.confirmed_by THEN
         INSERT INTO assignment_revision (assignment_id, changed_by, field, new_value)

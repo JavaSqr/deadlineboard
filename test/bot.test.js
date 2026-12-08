@@ -73,6 +73,19 @@ test('/cancel stops the questions and errors are friendly', async () => {
   assert.match(texts(await chat.say(...DINA, '/show 999')), /not found/);
 });
 
+test('/timezone shows, sets and resets the time zone, dates follow it', async () => {
+  assert.match(texts(await chat.say(...ALI, '/timezone')), /Asia\/Tashkent, UTC\+5/);
+  assert.match(texts(await chat.say(...ALI, '/timezone moscow')), /Europe\/Moscow, UTC\+3/);
+  assert.match(texts(await chat.say(...ALI, '/timezone Mars')), /Unknown time zone/);
+  const added = texts(await chat.say(...ALI, '/add 2 | Moscow quiz | 2099-05-01 12:00'));
+  assert.match(added, /Deadline: 2099-05-01 12:00/);
+  const item = (await env.service.listAssignments((await env.service.userByTelegram(1)).user_id)).find((row) => row.title === 'Moscow quiz');
+  assert.equal(item.deadline.toISOString(), '2099-05-01T09:00:00.000Z');
+  assert.match(texts(await chat.say(...ALI, '/timezone auto')), /follows your device/);
+  assert.equal((await env.service.userByTelegram(1)).zone_auto, true);
+  await chat.say(...ALI, '/timezone Asia/Tashkent');
+});
+
 test('/show prints one assignment', async () => {
   const out = texts(await chat.say(...DINA, '/show 1'));
   assert.match(out, /Description:\n<blockquote>read chapter 3<\/blockquote>/);

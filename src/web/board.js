@@ -1,15 +1,21 @@
 import express from 'express';
 import { AppError, translateError } from '../errors.js';
-import { formatDate, parseDeadline, timeLeft, toInputValue } from '../time.js';
+import { findZone, formatDate, parseDeadline, timeLeft, toInputValue, zoneLabel } from '../time.js';
 import { describeRevision } from '../history.js';
 import { groupPath, status } from '../bot/format.js';
 
 const HOUR = 3600000;
 
-const dayFormat = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Asia/Tashkent', weekday: 'short', day: 'numeric', month: 'short'
-});
-const shortFormat = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tashkent', day: 'numeric', month: 'short' });
+const formats = new Map();
+
+function format(kind, zone) {
+  const key = `${kind}:${zone}`;
+  if (!formats.has(key)) {
+    const options = kind === 'day' ? { weekday: 'short', day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short' };
+    formats.set(key, new Intl.DateTimeFormat('en-GB', { timeZone: zone, ...options }));
+  }
+  return formats.get(key);
+}
 
 function numberOrNull(value) {
   return /^\d+$/.test(String(value || '')) ? Number(value) : null;
@@ -38,26 +44,26 @@ function progress(item, now) {
   return Math.round(Math.min(1, Math.max(0, part)) * 1000) / 10;
 }
 
-function dayKey(date) {
-  return formatDate(date).slice(0, 10);
+function dayKey(date, zone) {
+  return formatDate(date, zone).slice(0, 10);
 }
 
-function dayLabel(date, now) {
-  const key = dayKey(date);
-  if (key === dayKey(now)) {
+function dayLabel(date, now, zone) {
+  const key = dayKey(date, zone);
+  if (key === dayKey(now, zone)) {
     return 'Today';
   }
-  if (key === dayKey(new Date(now.getTime() + 24 * HOUR))) {
+  if (key === dayKey(new Date(now.getTime() + 24 * HOUR), zone)) {
     return 'Tomorrow';
   }
-  return dayFormat.format(date).replace(',', '');
+  return format('day', zone).format(date).replace(',', '');
 }
 
 function shortLeft(deadline, now) {
   return timeLeft(deadline, now).replace(/ (left|overdue)$/, '');
 }
 
-function buildModel(data, now) {
+function buildModel(data, now, zone) {
   const groups = data.groups.map((group) => ({ ...group, label: group.parent_name ? `${group.parent_name} / ${group.name}` : group.name }));
   const ids = new Set(groups.map((group) => group.group_id));
   const tree = groups
@@ -83,8 +89,8 @@ function buildModel(data, now) {
       left,
       word: u === 'over' ? 'late' : 'left',
       leftText: u === 'over' ? `${left} late` : left,
-      when: u === 'over' ? shortFormat.format(item.deadline) : formatDate(item.deadline).slice(11),
-      day: dayKey(item.deadline),
+      when: u === 'over' ? format('short', zone).format(item.deadline) : formatDate(item.deadline, zone).slice(11),
+      day: dayKey(item.deadline, zone),
       progress: progress(item, now),
       history: historyById.get(item.assignment_id) || []
     };
@@ -98,7 +104,7 @@ function buildModel(data, now) {
     if (last && last.key === item.day) {
       last.items.push(item);
     } else {
-      days.push({ key: item.day, label: dayLabel(item.deadline, now), date: dayFormat.format(item.deadline).replace(',', ''), items: [item] });
+      days.push({ key: item.day, label: dayLabel(item.deadline, now, zone), date: format('day', zone).format(item.deadline).replace(',', ''), items: [item] });
     }
   }
 
@@ -118,15 +124,19 @@ function buildModel(data, now) {
   const within = (hours) => upcoming.filter((item) => item.deadline.getTime() - now.getTime() < hours * HOUR).length;
   const summary = { over: overdue.length, day: within(24), week: within(24 * 7) };
 
-  return { groups, tree, items, upcoming, overdue, days, summary, nowClock: formatDate(now).slice(11) };
+  return {
+    groups, tree, items, upcoming, overdue, days, summary,
+    nowClock: formatDate(now, zone).slice(11),
+    zone,
+    zoneName: zone.split('/').pop().replace(/_/g, ' '),
+    zoneText: zoneLabel(zone, now)
+  };
 }
 
 export function makeBoard({ service, readonly, base, signIn }) {
   const router = express.Router();
-  const helpers = { formatDate, toInputValue, status, describeRevision };
-
   router.use((req, res, next) => {
-    if (readonly && req.method !== 'GET' && req.method !== 'HEAD') {
+    if (readonly && req.method !== 'GET' && req.method !== 'HEAD' && req.path !== '/zone/sync') {
       return res.status(403).send('This page is read only.');
     }
     next();
@@ -138,9 +148,16 @@ export function makeBoard({ service, readonly, base, signIn }) {
       return signIn(res);
     }
     const now = new Date();
+    const zone = findZone(data.user.time_zone) || 'UTC';
+    const helpers = {
+      status,
+      formatDate: (date) => formatDate(date, zone),
+      toInputValue: (date) => toInputValue(date, zone),
+      describeRevision: (row) => describeRevision(row, zone)
+    };
     res.set('Cache-Control', 'no-store');
     res.render('board', {
-      title: 'Deadlines', base, readonly, user: data.user, now, helpers, ...buildModel(data, now),
+      title: 'Deadlines', base, readonly, user: data.user, now, helpers, ...buildModel(data, now, zone),
       msg: notes.msg || '', err: notes.err || ''
     });
   }
@@ -173,20 +190,48 @@ export function makeBoard({ service, readonly, base, signIn }) {
     };
   }
 
-  function requireDeadline(text) {
-    const deadline = parseDeadline(text);
+  async function userZone(req) {
+    const user = await service.userById(req.uid);
+    return findZone(user?.time_zone) || 'UTC';
+  }
+
+  function requireDeadline(text, zone) {
+    const deadline = parseDeadline(text, zone);
     if (!deadline) {
       throw new AppError('The date is not valid.');
     }
     return deadline;
   }
 
+  router.post('/zone/sync', action(async (req) => {
+    const zone = findZone(req.body.zone);
+    if (zone) {
+      await service.syncTimeZone(req.uid, zone);
+    }
+    return {};
+  }));
+
+  router.post('/zone', action(async (req) => {
+    if (req.body.zone === 'auto') {
+      const zone = findZone(req.body.device) || await userZone(req);
+      await service.setTimeZone(req.uid, zone, true);
+      return { hash: '#/settings', msg: 'The time zone now follows this device.' };
+    }
+    const zone = findZone(req.body.zone);
+    if (!zone) {
+      throw new AppError('Unknown time zone.');
+    }
+    await service.setTimeZone(req.uid, zone, false);
+    return { hash: '#/settings', msg: 'Time zone saved.' };
+  }, '#/settings'));
+
   router.post('/a', action(async (req) => {
+    const zone = await userZone(req);
     const assignment = await service.addAssignment(req.uid, {
       groupId: numberOrNull(req.body.group),
       title: req.body.title,
       description: req.body.description,
-      deadline: requireDeadline(req.body.deadline)
+      deadline: requireDeadline(req.body.deadline, zone)
     });
     return {
       hash: `#/a/${assignment.assignment_id}`,
@@ -196,10 +241,10 @@ export function makeBoard({ service, readonly, base, signIn }) {
 
   router.post('/a/:id/edit', action(async (req) => {
     const id = numberOrNull(req.params.id);
-    const current = await service.getAssignment(req.uid, id);
+    const [current, zone] = await Promise.all([service.getAssignment(req.uid, id), userZone(req)]);
     const changes = { title: req.body.title, description: req.body.description };
-    const deadline = requireDeadline(req.body.deadline);
-    if (formatDate(deadline) !== formatDate(current.deadline)) {
+    const deadline = requireDeadline(req.body.deadline, zone);
+    if (formatDate(deadline, zone) !== formatDate(current.deadline, zone)) {
       changes.deadline = deadline;
     }
     await service.editAssignment(req.uid, id, changes);

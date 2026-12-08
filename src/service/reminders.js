@@ -1,7 +1,7 @@
 import { AppError, guarded } from '../errors.js';
 
 const DUE_SQL = `
-  SELECT r.rule_id, r.user_id, u.telegram_id, u.quiet_from, u.quiet_to, r.minutes_before,
+  SELECT r.rule_id, r.user_id, u.telegram_id, u.quiet_from, u.quiet_to, u.time_zone, r.minutes_before,
          a.assignment_id, a.title, a.deadline, g.name AS group_name, p.name AS parent_name
   FROM reminder_rule r
   JOIN app_user u ON u.user_id = r.user_id
