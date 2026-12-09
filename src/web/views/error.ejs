@@ -1,10 +1,9 @@
-<%- include('partials/head') %>
-<div class="center">
-  <div class="signin">
-    <img src="/logo.svg" alt="" style="width: 110px">
-    <h1>Error</h1>
-    <p class="lead"><%= message %></p>
-    <a class="btn ghost" href="<%= base %>/">Back to deadlines</a>
-  </div>
-</div>
-<%- include('partials/foot') %>
+<%- include('partials/head', { bodyClass: 'solo' }) %>
+<main class="card">
+  <a class="mark" href="/"><img src="/logo.svg" alt="" width="28" height="28"><span>DeadlineBoard</span></a>
+  <h1><%= title %></h1>
+  <p class="lead"><%= message %></p>
+  <div class="cta"><a class="btn quiet" href="<%= back %>">Go back</a></div>
+</main>
+</body>
+</html>

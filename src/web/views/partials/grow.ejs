@@ -1,8 +1,0 @@
-<div class="grow <%= sub ? 'sub' : '' %>">
-  <a class="gname" href="<%= base %>/groups/<%= group.group_id %>"><%= label %></a>
-  <span class="role <%= group.my_role %>"><%= group.my_role %></span>
-  <div class="end">
-    <% if (group.invite_code) { %><span class="code"><%= group.invite_code %><button type="button" data-copy="<%= group.invite_code %>">Copy</button></span><% } %>
-    <a class="muted" href="<%= base %>/?g=<%= group.group_id %>">Deadlines</a>
-  </div>
-</div>

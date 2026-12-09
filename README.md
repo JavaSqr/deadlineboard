@@ -11,8 +11,8 @@ Author: Javoxir Yusupov. Database Systems and Application Development, CAU.
 - Students add assignments; a teacher or the owner confirms them.
 - Edit and delete with permission checks. Every change is saved in the history.
 - Reminders in the bot (for example 1 day and 3 hours before), with quiet hours.
-- Website with the same functions as the bot, without reminders.
-- Telegram Web App: the same pages, read only.
+- Website: a short landing page at `/` and the board at `/board`. The board is one page: deadlines, groups and every assignment load in one request, and the parts switch without a reload.
+- Telegram Web App at `/app`: the same board, read only.
 
 All times are shown in Tashkent time (UTC+5).
 

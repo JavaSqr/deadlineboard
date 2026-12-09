@@ -129,6 +129,19 @@ export function groupsService(db) {
       return rows;
     },
 
+    async allMembers(userId) {
+      const { rows } = await db.query(
+        `SELECT gm.group_id, u.user_id, u.full_name, u.username, gm.role, gm.owner_status
+         FROM group_member gm
+         JOIN app_user u ON u.user_id = gm.user_id
+         CROSS JOIN LATERAL group_access(gm.group_id, $1) acc
+         WHERE acc.is_member
+         ORDER BY gm.group_id, CASE gm.role WHEN 'owner' THEN 1 WHEN 'teacher' THEN 2 ELSE 3 END, u.full_name`,
+        [userId]
+      );
+      return rows;
+    },
+
     async setRole(userId, groupId, targetId, role) {
       return guarded(async () => {
         if (role !== 'teacher' && role !== 'student') {

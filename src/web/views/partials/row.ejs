@@ -1,0 +1,5 @@
+<a class="row u-<%= item.u %>" href="#/a/<%= item.assignment_id %>" data-item data-group="<%= item.group_id %>" data-parent="<%= item.parent_id %>" data-deadline="<%= item.deadline.getTime() %>">
+  <time class="clock"><%= item.when %></time>
+  <span class="what"><span class="title"><%= item.title %></span><span class="meta"><%= item.path %><% if (!item.confirmed_by) { %><span class="tag">unconfirmed</span><% } %></span></span>
+  <span class="left" data-left><%= item.leftText %></span>
+</a>
