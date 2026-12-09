@@ -1,6 +1,12 @@
 import { formatDate, timeLeft } from '../time.js';
 import { describeRevision } from '../history.js';
 
+const HOUR = 3600000;
+
+export function esc(value) {
+  return String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
 export function groupPath(item) {
   return item.parent_name ? `${item.parent_name} / ${item.group_name}` : item.group_name;
 }
@@ -9,21 +15,39 @@ export function status(assignment) {
   return assignment.confirmed_by ? 'confirmed' : 'not confirmed yet';
 }
 
+export function marker(deadline, now) {
+  const left = deadline - now;
+  if (left <= 0) {
+    return '💀';
+  }
+  if (left < 24 * HOUR) {
+    return '🔴';
+  }
+  if (left < 72 * HOUR) {
+    return '🟠';
+  }
+  return '🟤';
+}
+
 export function assignmentLine(assignment, now) {
-  return `#${assignment.assignment_id} ${assignment.title} (${groupPath(assignment)})\n`
-    + `    ${formatDate(assignment.deadline)}, ${timeLeft(assignment.deadline, now)}, ${status(assignment)}`;
+  return `${marker(assignment.deadline, now)} <b>${esc(assignment.title)}</b>  #${assignment.assignment_id}\n`
+    + `<i>${esc(groupPath(assignment))}</i>\n`
+    + `<b>${timeLeft(assignment.deadline, now)}</b> · ${formatDate(assignment.deadline)} · ${status(assignment)}`;
 }
 
 export function assignmentDetails(assignment, now) {
+  const confirmed = assignment.confirmed_name ? ` by ${esc(assignment.confirmed_name)}` : '';
   const lines = [
-    `#${assignment.assignment_id} ${assignment.title}`,
-    `Group: ${groupPath(assignment)}`,
-    `Deadline: ${formatDate(assignment.deadline)} (${timeLeft(assignment.deadline, now)})`,
-    `Added by: ${assignment.created_name}`,
-    `Status: ${status(assignment)}${assignment.confirmed_name ? ` by ${assignment.confirmed_name}` : ''}`
+    `${marker(assignment.deadline, now)} <b>${esc(assignment.title)}</b>`,
+    `<i>${esc(groupPath(assignment))}</i> · #${assignment.assignment_id}`,
+    '',
+    `⏳ <b>${timeLeft(assignment.deadline, now)}</b>`,
+    `📅 Deadline: ${formatDate(assignment.deadline)}`,
+    `👤 Added by: ${esc(assignment.created_name)}`,
+    `${assignment.confirmed_by ? '✅' : '⌛'} Status: ${status(assignment)}${confirmed}`
   ];
   if (assignment.description) {
-    lines.push(`Description: ${assignment.description}`);
+    lines.push('', '📝 Description:', `<blockquote>${esc(assignment.description)}</blockquote>`);
   }
   return lines.join('\n');
 }
@@ -36,25 +60,26 @@ export function assignmentList(assignments, now) {
   }
   const parts = [];
   if (upcoming.length > 0) {
-    parts.push(`Upcoming\n${upcoming.map((item) => assignmentLine(item, now)).join('\n')}`);
+    parts.push(`📋 <b>Upcoming</b> (${upcoming.length})\n\n${upcoming.map((item) => assignmentLine(item, now)).join('\n\n')}`);
   } else {
     parts.push('Nothing is upcoming.');
   }
   if (overdue.length > 0) {
-    parts.push(`Overdue\n${overdue.map((item) => assignmentLine(item, now)).join('\n')}`);
+    parts.push(`<b>Overdue</b>\n\n${overdue.map((item) => assignmentLine(item, now)).join('\n\n')}`);
   }
+  parts.push(`<i>Open one with /show id, for example /show ${(upcoming[0] || overdue[0]).assignment_id}</i>`);
   return parts.join('\n\n');
 }
 
 export function chunk(text, size = 3800) {
   const pieces = [];
   let current = '';
-  for (const line of text.split('\n')) {
-    if (current.length + line.length + 1 > size) {
+  for (const block of text.split('\n\n')) {
+    if (current && current.length + block.length + 2 > size) {
       pieces.push(current);
       current = '';
     }
-    current += `${current ? '\n' : ''}${line}`;
+    current += `${current ? '\n\n' : ''}${block}`;
   }
   if (current) {
     pieces.push(current);
@@ -68,7 +93,7 @@ export function historyText(revisions, assignmentId) {
   }
   const lines = revisions.map((revision) => {
     const who = revision.username ? `${revision.full_name} (@${revision.username})` : revision.full_name;
-    return `${formatDate(revision.changed_at)} ${who} ${describeRevision(revision)}`;
+    return `<code>${formatDate(revision.changed_at)}</code>\n${esc(who)} ${esc(describeRevision(revision))}`;
   });
-  return `History of #${assignmentId}\n${lines.join('\n')}`;
+  return `🕓 <b>History of #${assignmentId}</b>\n\n${lines.join('\n\n')}`;
 }

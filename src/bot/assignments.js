@@ -9,11 +9,11 @@ export function registerAssignments({ bot, command, service, flows }) {
   async function create(ctx, groupId, title, dateText, description) {
     const deadline = parseDeadline(dateText);
     if (!deadline) {
-      return ctx.reply(`The date is not valid. ${DATE_HINT}`);
+      return ctx.reply(`⚠️ The date is not valid. ${DATE_HINT}`);
     }
     const assignment = await service.addAssignment(ctx.user.user_id, { groupId, title, description, deadline });
-    const note = assignment.confirmed_by ? '' : '\nA teacher still has to confirm it.';
-    return ctx.reply(`Added.\n${assignmentDetails(assignment, new Date())}${note}`);
+    const note = assignment.confirmed_by ? '' : '\n\n<i>A teacher still has to confirm it.</i>';
+    return ctx.reply(`✅ <b>Added.</b>\n\n${assignmentDetails(assignment, new Date())}${note}`, { reply_markup: actionKeyboard(assignment) });
   }
 
   command('add', '[group_id | title | date | description]', 'Add an assignment', async (ctx) => {
@@ -21,7 +21,7 @@ export function registerAssignments({ bot, command, service, flows }) {
     if (text) {
       const [groupText, title, dateText, ...rest] = text.split('|').map((part) => part.trim());
       if (!/^\d+$/.test(groupText) || !title || !dateText) {
-        return ctx.reply('Use: /add group_id | title | date | description\nOr send /add and answer the questions.');
+        return ctx.reply('Use: /add <i>group_id | title | date | description</i>\nOr send /add and answer the questions.');
       }
       return create(ctx, Number(groupText), title, dateText, rest.join(' | '));
     }
@@ -36,23 +36,32 @@ export function registerAssignments({ bot, command, service, flows }) {
       }
       keyboard.text(group.parent_name ? `${group.parent_name} / ${group.name}` : group.name, `addg:${group.group_id}`);
     });
-    return ctx.reply('Choose a group:', { reply_markup: keyboard });
+    return ctx.reply('➕ <b>New assignment</b>\n\nChoose a group:', { reply_markup: keyboard });
   });
 
   bot.callbackQuery(/^addg:(\d+)$/, async (ctx) => {
     flows.set(ctx.from.id, { step: 'title', groupId: Number(ctx.match[1]) });
     await ctx.answerCallbackQuery();
-    await ctx.reply('Send the title. Send /cancel to stop.');
+    await ctx.reply('✏️ Send the title.\n<i>Send /cancel to stop.</i>');
   });
 
   command('cancel', '', 'Stop adding an assignment', (ctx) => ctx.reply('Cancelled.'));
 
-  command('list', '[group_id]', 'Deadlines sorted by time left', async (ctx) => {
-    const groupId = /^\d+$/.test(ctx.match.trim()) ? Number(ctx.match.trim()) : null;
+  async function sendList(ctx, groupId) {
     const assignments = await service.listAssignments(ctx.user.user_id, groupId);
     for (const piece of chunk(assignmentList(assignments, new Date()))) {
       await ctx.reply(piece);
     }
+  }
+
+  command('list', '[group_id]', 'Deadlines sorted by time left', (ctx) => {
+    const groupId = /^\d+$/.test(ctx.match.trim()) ? Number(ctx.match.trim()) : null;
+    return sendList(ctx, groupId);
+  });
+
+  bot.callbackQuery('menu:list', async (ctx) => {
+    await ctx.answerCallbackQuery();
+    await sendList(ctx, null);
   });
 
   command('show', 'id', 'Show one assignment', async (ctx) => {
@@ -71,14 +80,14 @@ export function registerAssignments({ bot, command, service, flows }) {
     const text = ctx.message.text.trim();
     if (flow.step === 'title') {
       flows.set(ctx.from.id, { ...flow, step: 'deadline', title: text });
-      return ctx.reply(`When is the deadline? ${DATE_HINT}`);
+      return ctx.reply(`📅 When is the deadline?\n<i>${DATE_HINT}</i>`);
     }
     if (flow.step === 'deadline') {
       if (!parseDeadline(text)) {
-        return ctx.reply(`The date is not valid. ${DATE_HINT}`);
+        return ctx.reply(`⚠️ The date is not valid. ${DATE_HINT}`);
       }
       flows.set(ctx.from.id, { ...flow, step: 'description', deadlineText: text });
-      return ctx.reply('Send a description, or "-" for none.');
+      return ctx.reply('📝 Send a description, or "-" for none.');
     }
     flows.delete(ctx.from.id);
     return create(ctx, flow.groupId, flow.title, flow.deadlineText, text);

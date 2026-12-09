@@ -26,12 +26,12 @@ test('/start registers the user and shows help', async () => {
 test('a group and a subgroup are created and shown', async () => {
   const created = texts(await chat.say(...ALI, '/newgroup CAU 3rd course'));
   assert.match(created, /Group #1 "CAU 3rd course" created/);
-  const code = created.match(/Invite code: (\w{8})/)[1];
+  const code = created.match(/Invite code: <code>(\w{8})<\/code>/)[1];
   const sub = texts(await chat.say(...ALI, '/newsubgroup 1 Databases'));
   assert.match(sub, /Subgroup #2 "Databases" created/);
   const groups = texts(await chat.say(...ALI, '/groups'));
-  assert.match(groups, /#1 CAU 3rd course \(owner, code \w{8}\)/);
-  assert.match(groups, /\s{4}#2 Databases/);
+  assert.match(groups, /<b>CAU 3rd course<\/b> {2}#1\nowner · invite <code>\w{8}<\/code>/);
+  assert.match(groups, /<b>CAU 3rd course \/ Databases<\/b> {2}#2/);
 
   const joined = texts(await chat.say(...DINA, `/join ${code}`));
   assert.match(joined, /You joined/);
@@ -46,20 +46,20 @@ test('the one-line /add works and /list shows it', async () => {
   assert.match(out, /Deadline: 2099-12-10 18:00/);
   assert.match(out, /Status: confirmed by Ali/);
   const list = texts(await chat.say(...DINA, '/list'));
-  assert.match(list, /Upcoming\n#1 Lab 1 \(CAU 3rd course \/ Databases\)/);
+  assert.match(list, /Upcoming<\/b> \(1\)\n\n🟤 <b>Lab 1<\/b> {2}#1\n<i>CAU 3rd course \/ Databases<\/i>/);
 });
 
 test('the step-by-step /add keeps a student assignment unconfirmed', async () => {
   const choose = await chat.say(...DINA, '/add');
   assert.equal(choose[0].reply_markup.inline_keyboard.length, 2);
   await chat.press(...DINA, 'addg:2');
-  const askDate = texts(await chat.say(...DINA, 'Quiz'));
+  const askDate = texts(await chat.say(...DINA, 'Quiz <1>'));
   assert.match(askDate, /deadline/);
   assert.match(texts(await chat.say(...DINA, 'tomorrow')), /not valid/);
   const askText = texts(await chat.say(...DINA, '10.12.2099 09:30'));
   assert.match(askText, /description/);
   const done = texts(await chat.say(...DINA, '-'));
-  assert.match(done, /Quiz/);
+  assert.match(done, /<b>Quiz &lt;1&gt;<\/b>/);
   assert.match(done, /2099-12-10 09:30/);
   assert.match(done, /A teacher still has to confirm it/);
 });
@@ -75,5 +75,5 @@ test('/cancel stops the questions and errors are friendly', async () => {
 
 test('/show prints one assignment', async () => {
   const out = texts(await chat.say(...DINA, '/show 1'));
-  assert.match(out, /Description: read chapter 3/);
+  assert.match(out, /Description:\n<blockquote>read chapter 3<\/blockquote>/);
 });

@@ -7,9 +7,18 @@ import { registerChanges } from './changes.js';
 import { registerManage } from './manage.js';
 import { registerReminders } from './reminders.js';
 import { registerWeb } from './web.js';
+import { esc } from './format.js';
+
+const FORMATTED = new Set(['sendMessage', 'editMessageText']);
 
 export function createBot({ token, service, config, botInfo }) {
   const bot = new Bot(token, botInfo ? { botInfo } : {});
+  bot.api.config.use((previous, method, payload, signal) => {
+    if (FORMATTED.has(method) && payload.parse_mode === undefined) {
+      return previous(method, { parse_mode: 'HTML', link_preview_options: { is_disabled: true }, ...payload }, signal);
+    }
+    return previous(method, payload, signal);
+  });
   const commands = [];
   const flows = new Map();
 
@@ -34,7 +43,7 @@ export function createBot({ token, service, config, botInfo }) {
     if (ctx.callbackQuery) {
       await ctx.answerCallbackQuery().catch(() => {});
     }
-    await ctx.reply(message).catch(() => {});
+    await ctx.reply(`⚠️ ${esc(message)}`).catch(() => {});
   }
 
   bot.use(async (ctx, next) => {

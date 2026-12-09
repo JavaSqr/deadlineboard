@@ -1,6 +1,6 @@
 import cron from 'node-cron';
 import { formatDate, minutesOfDay, timeLeft } from './time.js';
-import { groupPath } from './bot/format.js';
+import { esc, groupPath, marker } from './bot/format.js';
 
 function clockToMinutes(value) {
   const [hours, minutes] = value.split(':').map(Number);
@@ -18,8 +18,10 @@ export function isQuiet(item, now) {
 }
 
 export function reminderText(item, now) {
-  return `Reminder: "${item.title}" (${groupPath(item)})\n`
-    + `Deadline ${formatDate(item.deadline)}, ${timeLeft(item.deadline, now)}.`;
+  return `⏰ <b>Reminder</b>\n\n`
+    + `${marker(item.deadline, now)} <b>${esc(item.title)}</b>\n<i>${esc(groupPath(item))}</i>\n\n`
+    + `⏳ <b>${timeLeft(item.deadline, now)}</b>\n📅 Deadline: ${formatDate(item.deadline)}\n\n`
+    + `<i>Details: /show ${item.assignment_id}</i>`;
 }
 
 export function createReminders({ service, send }) {
