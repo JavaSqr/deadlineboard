@@ -4,6 +4,13 @@
   var OVERDUE_SHOWN = 5;
   var showAllOverdue = false;
   var current = '';
+  var base = root.dataset.base;
+  var device = '';
+  try {
+    device = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+  } catch (error) {
+    device = '';
+  }
 
   if (tg && tg.initData) {
     tg.ready();
@@ -38,7 +45,7 @@
   }
 
   function clock(now) {
-    return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tashkent', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now);
+    return new Intl.DateTimeFormat('en-GB', { timeZone: root.dataset.zone || 'UTC', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now);
   }
 
   function tick() {
@@ -152,12 +159,15 @@
     all('.view').forEach(function (view) {
       view.classList.toggle('on', view === target);
     });
-    var tab = /^g(roups|\/)/.test(name) ? 'groups' : 'deadlines';
+    var tab = /^g(roups|\/)/.test(name) ? 'groups' : name === 'settings' ? 'settings' : 'deadlines';
     all('[data-tab]', document).forEach(function (link) {
       link.classList.toggle('on', link.dataset.tab === tab);
     });
     if (name === 'deadlines') {
       applyFilter(filter);
+    }
+    if (name === 'settings') {
+      fillZones();
     }
     document.title = (target.dataset.title || 'DeadlineBoard') + ' - DeadlineBoard';
     if (tg && tg.initData) {
@@ -172,6 +182,87 @@
       window.scrollTo(0, 0);
     }
     current = key;
+  }
+
+  function fillZones() {
+    all('[data-device]').forEach(function (input) { input.value = device; });
+    var select = root.querySelector('[data-zones]');
+    if (!select || select.dataset.filled || typeof Intl.supportedValuesOf !== 'function') {
+      return;
+    }
+    select.dataset.filled = '1';
+    var chosen = select.dataset.current;
+    var auto = select.querySelector('option[value="auto"]');
+    if (device) {
+      auto.textContent = 'Automatic, from this device (' + device.replace(/_/g, ' ') + ')';
+    }
+    var names = Intl.supportedValuesOf('timeZone');
+    if (names.indexOf('UTC') < 0) {
+      names.push('UTC');
+    }
+    all('option:not([value="auto"])', select).forEach(function (option) { option.remove(); });
+    names.forEach(function (zone) {
+      var option = document.createElement('option');
+      option.value = zone;
+      option.textContent = zone.replace(/_/g, ' ');
+      option.selected = zone === chosen;
+      select.appendChild(option);
+    });
+  }
+
+  function swap(response) {
+    return response.text().then(function (html) {
+      var fresh = new DOMParser().parseFromString(html, 'text/html').getElementById('board');
+      if (!fresh) {
+        location.reload();
+        return;
+      }
+      root.innerHTML = fresh.innerHTML;
+      root.dataset.zone = fresh.dataset.zone || '';
+      root.dataset.zoneAuto = fresh.dataset.zoneAuto || '';
+      var hash = response.headers.get('X-Hash') || location.hash || '#/';
+      current = '';
+      if (location.hash === hash || !location.hash && hash === '#/') {
+        route();
+      } else {
+        location.hash = hash;
+      }
+      tick();
+      flashLater();
+    });
+  }
+
+  function post(url, body) {
+    return fetch(url, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'X-Board': '1', 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body
+    });
+  }
+
+  function syncZone() {
+    var tried = '';
+    try {
+      tried = sessionStorage.getItem('zone-sync') || '';
+    } catch (error) {
+      tried = '';
+    }
+    if (!root.dataset.zoneAuto || !device || device === root.dataset.zone || tried === device) {
+      return;
+    }
+    try {
+      sessionStorage.setItem('zone-sync', device);
+    } catch (error) {
+      tried = '';
+    }
+    post(base + '/zone/sync', new URLSearchParams({ zone: device, back: location.hash || '#/' }).toString())
+      .then(function (response) {
+        if (response.ok) {
+          return swap(response);
+        }
+      })
+      .catch(function () {});
   }
 
   function flashLater() {
@@ -203,29 +294,8 @@
     }
     var buttons = all('button', form);
     buttons.forEach(function (button) { button.disabled = true; });
-    fetch(form.action, {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'X-Board': '1', 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams(new FormData(form)).toString()
-    }).then(function (response) {
-      return response.text().then(function (html) {
-        var fresh = new DOMParser().parseFromString(html, 'text/html').getElementById('board');
-        if (!fresh) {
-          location.reload();
-          return;
-        }
-        root.innerHTML = fresh.innerHTML;
-        var hash = response.headers.get('X-Hash') || location.hash || '#/';
-        if (location.hash === hash) {
-          route();
-        } else {
-          location.hash = hash;
-        }
-        tick();
-        flashLater();
-      });
-    }).catch(function () {
+    all('[data-device]', form).forEach(function (input) { input.value = device; });
+    post(form.action, new URLSearchParams(new FormData(form)).toString()).then(swap).catch(function () {
       buttons.forEach(function (button) { button.disabled = false; });
       showError('The server is not reachable. Try again.');
     });
@@ -262,5 +332,6 @@
   route();
   tick();
   flashLater();
+  syncZone();
   setInterval(tick, 30000);
 })();

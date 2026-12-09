@@ -14,7 +14,7 @@ Author: Javoxir Yusupov. Database Systems and Application Development, CAU.
 - Website: a short landing page at `/` and the board at `/board`. The board is one page: deadlines, groups and every assignment load in one request, and the parts switch without a reload.
 - Telegram Web App at `/app`: the same board, read only.
 
-All times are shown in Tashkent time (UTC+5).
+Each user has a time zone. By default it is taken from the device when the website or the Web App is opened (Tashkent before that). It can be set by hand on the Settings page of the board or with `/timezone` in the bot. The database stores all times in UTC.
 
 ## Setup
 
@@ -82,7 +82,7 @@ The tests create a temporary database. Set `TEST_DATABASE_URL` to a connection s
 
 ## Bot commands
 
-`/groups /newgroup /newsubgroup /join /add /list /show /edit /delete /confirm /history /members /role /owner /deletegroup /remind /reminders /unremind /quiet /login /app /help`
+`/groups /newgroup /newsubgroup /join /add /list /show /edit /delete /confirm /history /members /role /owner /deletegroup /remind /reminders /unremind /quiet /timezone /login /app /help`
 
 ## Demo
 

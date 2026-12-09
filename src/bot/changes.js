@@ -11,12 +11,12 @@ function idFrom(text) {
 export function registerChanges({ bot, command, service }) {
   async function confirm(ctx, id) {
     const assignment = await service.confirmAssignment(ctx.user.user_id, id);
-    return ctx.reply(`✅ <b>Confirmed.</b>\n\n${assignmentDetails(assignment, new Date())}`);
+    return ctx.reply(`✅ <b>Confirmed.</b>\n\n${assignmentDetails(assignment, new Date(), ctx.user.time_zone)}`);
   }
 
   async function history(ctx, id) {
     const revisions = await service.assignmentHistory(ctx.user.user_id, id);
-    return ctx.reply(historyText(revisions, id));
+    return ctx.reply(historyText(revisions, id, ctx.user.time_zone));
   }
 
   command('edit', 'id title|description|deadline new value', 'Change an assignment', async (ctx) => {
@@ -27,16 +27,16 @@ export function registerChanges({ bot, command, service }) {
     const [, id, field, value] = match;
     const changes = {};
     if (field === 'deadline') {
-      const deadline = parseDeadline(value);
+      const deadline = parseDeadline(value, ctx.user.time_zone);
       if (!deadline) {
-        return ctx.reply('⚠️ The date is not valid. Use YYYY-MM-DD HH:MM or DD.MM.YYYY HH:MM (Tashkent time).');
+        return ctx.reply(`⚠️ The date is not valid. Use YYYY-MM-DD HH:MM or DD.MM.YYYY HH:MM (${ctx.user.time_zone.replace(/_/g, ' ')} time).`);
       }
       changes.deadline = deadline;
     } else {
       changes[field] = value;
     }
     const assignment = await service.editAssignment(ctx.user.user_id, Number(id), changes);
-    return ctx.reply(`✏️ <b>Changed.</b>\n\n${assignmentDetails(assignment, new Date())}`, { reply_markup: actionKeyboard(assignment) });
+    return ctx.reply(`✏️ <b>Changed.</b>\n\n${assignmentDetails(assignment, new Date(), ctx.user.time_zone)}`, { reply_markup: actionKeyboard(assignment) });
   });
 
   command('delete', 'id', 'Delete an assignment (the history stays)', async (ctx) => {

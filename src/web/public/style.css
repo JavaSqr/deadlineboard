@@ -77,7 +77,9 @@ code { font-size: 0.92em; color: var(--text); }
 .tabs a.on { color: var(--text); border-bottom-color: var(--wood-hi); }
 .me { margin-left: auto; display: flex; align-items: center; gap: 16px; font-size: 14px; color: var(--muted); }
 .me a { color: var(--muted); text-decoration: none; }
-.me a:hover { color: var(--text); }
+.me a:hover, .me a.on { color: var(--text); }
+.me-name .short { display: none; }
+.form.narrow { max-width: 440px; }
 
 .page { max-width: 860px; margin: 0 auto; padding: 32px 20px 96px; }
 .view { display: none; }
@@ -276,7 +278,8 @@ input::placeholder, textarea::placeholder { color: var(--faint); }
   .bar-in { gap: 18px; padding: 0 16px; }
   .mark span { display: none; }
   .bar .mark span { display: none; }
-  .me-name { display: none; }
+  .me-name .full { display: none; }
+  .me-name .short { display: inline; }
   .page { padding: 24px 16px 80px; }
   .head h1 { font-size: 23px; }
   .head h1 small { display: block; margin: 2px 0 0; font-size: 15px; }

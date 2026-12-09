@@ -71,6 +71,13 @@ test('quiet hours hold the message back until they end', async () => {
   assert.equal(sent.filter((item) => item.telegramId === 100004).length, 1);
 });
 
+test('quiet hours use the time zone of the user', () => {
+  const now = new Date('2026-12-10T20:30:00Z');
+  const item = { quiet_from: '23:00:00', quiet_to: '07:00:00' };
+  assert.equal(isQuiet({ ...item, time_zone: 'Asia/Tashkent' }, now), true);
+  assert.equal(isQuiet({ ...item, time_zone: 'Europe/London' }, now), false);
+});
+
 test('quiet hours across midnight', () => {
   const at = (hour, minute) => new Date(Date.UTC(2026, 11, 1, hour - 5, minute));
   const item = { quiet_from: '23:00:00', quiet_to: '07:00:00' };

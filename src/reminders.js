@@ -11,7 +11,7 @@ export function isQuiet(item, now) {
   if (!item.quiet_from || !item.quiet_to) {
     return false;
   }
-  const current = minutesOfDay(now);
+  const current = minutesOfDay(now, item.time_zone);
   const from = clockToMinutes(item.quiet_from);
   const to = clockToMinutes(item.quiet_to);
   return from <= to ? current >= from && current < to : current >= from || current < to;
@@ -20,7 +20,7 @@ export function isQuiet(item, now) {
 export function reminderText(item, now) {
   return `⏰ <b>Reminder</b>\n\n`
     + `${marker(item.deadline, now)} <b>${esc(item.title)}</b>\n<i>${esc(groupPath(item))}</i>\n\n`
-    + `⏳ <b>${timeLeft(item.deadline, now)}</b>\n📅 Deadline: ${formatDate(item.deadline)}\n\n`
+    + `⏳ <b>${timeLeft(item.deadline, now)}</b>\n📅 Deadline: ${formatDate(item.deadline, item.time_zone)}\n\n`
     + `<i>Details: /show ${item.assignment_id}</i>`;
 }
 

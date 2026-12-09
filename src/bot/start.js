@@ -4,7 +4,7 @@ import { esc } from './format.js';
 const SECTIONS = [
   ['📋', 'Deadlines', ['list', 'show', 'add', 'cancel', 'edit', 'delete', 'confirm', 'history']],
   ['👥', 'Groups', ['groups', 'newgroup', 'newsubgroup', 'join', 'members', 'role', 'owner', 'deletegroup']],
-  ['⏰', 'Reminders', ['remind', 'reminders', 'unremind', 'quiet']],
+  ['⏰', 'Reminders', ['remind', 'reminders', 'unremind', 'quiet', 'timezone']],
   ['🌐', 'Website', ['login', 'app']]
 ];
 
@@ -25,7 +25,7 @@ export function registerStart({ bot, commands, config }) {
     if (rest.length > 0) {
       blocks.push(`<b>Other</b>\n${rest.map(line).join('\n')}`);
     }
-    return `${blocks.join('\n\n')}\n\n<i>Dates use Tashkent time: 2026-12-10 18:00 or 10.12.2026 18:00.</i>`;
+    return `${blocks.join('\n\n')}\n\n<i>Dates use your time zone (see /timezone): 2026-12-10 18:00 or 10.12.2026 18:00.</i>`;
   }
 
   function menu() {

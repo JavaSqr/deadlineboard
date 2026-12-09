@@ -34,6 +34,18 @@ export function usersService(db) {
     async userById(userId) {
       const { rows } = await db.query('SELECT * FROM app_user WHERE user_id = $1', [userId]);
       return rows[0] || null;
+    },
+
+    async setTimeZone(userId, zone, auto) {
+      const { rows } = await db.query(
+        'UPDATE app_user SET time_zone = $2, zone_auto = $3 WHERE user_id = $1 RETURNING *',
+        [userId, zone, auto]
+      );
+      return rows[0] || null;
+    },
+
+    async syncTimeZone(userId, zone) {
+      await db.query('UPDATE app_user SET time_zone = $2 WHERE user_id = $1 AND zone_auto', [userId, zone]);
     }
   };
 }

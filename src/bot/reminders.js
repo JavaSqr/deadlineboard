@@ -1,4 +1,4 @@
-import { describeMinutes, parseClock, parseMinutes } from '../time.js';
+import { describeMinutes, findZone, parseClock, parseMinutes, zoneLabel } from '../time.js';
 import { esc } from './format.js';
 
 export function registerReminders({ command, service }) {
@@ -32,7 +32,7 @@ export function registerReminders({ command, service }) {
     return ctx.reply('🗑 Reminder deleted.');
   });
 
-  command('quiet', 'HH:MM HH:MM | off', 'No reminders during these hours (Tashkent time)', async (ctx) => {
+  command('quiet', 'HH:MM HH:MM | off', 'No reminders during these hours (your time zone)', async (ctx) => {
     const text = ctx.match.trim();
     if (text.toLowerCase() === 'off') {
       await service.setQuietHours(ctx.user.user_id, null, null);
@@ -44,5 +44,24 @@ export function registerReminders({ command, service }) {
     }
     await service.setQuietHours(ctx.user.user_id, from, to);
     return ctx.reply(`🌙 Quiet hours: ${from}-${to}. Missed reminders are sent after they end.`);
+  });
+
+  command('timezone', '[Area/City | auto]', 'Your time zone, for example /timezone Europe/Moscow', async (ctx) => {
+    const text = ctx.match.trim();
+    if (!text) {
+      const source = ctx.user.zone_auto ? 'taken from your device when you open the website or the app' : 'set by you';
+      return ctx.reply(`🌍 Time zone: <b>${esc(zoneLabel(ctx.user.time_zone))}</b>\n<i>${source}</i>\n\n`
+        + 'Change it: /timezone Europe/Moscow\nFollow your device again: /timezone auto');
+    }
+    if (text.toLowerCase() === 'auto') {
+      await service.setTimeZone(ctx.user.user_id, ctx.user.time_zone, true);
+      return ctx.reply('🌍 The time zone follows your device again. It updates the next time you open the website or the app.');
+    }
+    const zone = findZone(text);
+    if (!zone) {
+      return ctx.reply('⚠️ Unknown time zone. Use a name like Europe/Moscow, Asia/Tashkent or just Moscow.');
+    }
+    await service.setTimeZone(ctx.user.user_id, zone, false);
+    return ctx.reply(`🌍 Time zone: <b>${esc(zoneLabel(zone))}</b>`);
   });
 }

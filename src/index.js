@@ -21,6 +21,12 @@ createWeb({ service, config }).listen(config.port, () => {
   console.log(`website on ${config.publicUrl} (port ${config.port})`);
 });
 
+if (process.env.RENDER && config.publicUrl.startsWith('https://')) {
+  setInterval(() => {
+    fetch(`${config.publicUrl}/health`).catch(() => {});
+  }, 10 * 60 * 1000);
+}
+
 if (config.botToken) {
   const bot = createBot({ token: config.botToken, service, config });
   await bot.init();
