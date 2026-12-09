@@ -1,0 +1,14 @@
+<% const u = helpers.urgency(item.deadline, now); %>
+<a class="card u-<%= u %>" href="<%= base %>/a/<%= item.assignment_id %>">
+  <div class="card-top">
+    <span class="chip"><%= helpers.groupPath(item) %></span>
+    <span class="id">#<%= item.assignment_id %></span>
+  </div>
+  <h3><%= item.title %></h3>
+  <div class="dline"><i style="width: <%= helpers.progress(item, now) %>%"></i></div>
+  <div class="card-foot">
+    <span class="when"><%= helpers.formatDate(item.deadline) %></span>
+    <span class="left"><%= helpers.timeLeft(item.deadline, now) %></span>
+  </div>
+  <span class="state <%= item.confirmed_by ? 'ok' : 'wait' %>"><%= helpers.status(item) %></span>
+</a>

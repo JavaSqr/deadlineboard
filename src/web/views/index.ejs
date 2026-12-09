@@ -1,39 +1,62 @@
 <%- include('partials/head') %>
-<h1>Deadlines</h1>
-<p class="filters">
-  <a href="<%= base %>/" class="<%= groupId ? '' : 'on' %>">All</a>
+<div class="page-head">
+  <div>
+    <h1>Deadlines</h1>
+    <p>Sorted by time left. Times are in Tashkent time.</p>
+  </div>
+</div>
+<div class="stats">
+  <div class="stat hot"><div class="n"><%= stats.overdue %></div><div class="l">Overdue</div></div>
+  <div class="stat warm"><div class="n"><%= stats.day %></div><div class="l">Next 24 hours</div></div>
+  <div class="stat calm"><div class="n"><%= stats.week %></div><div class="l">Next 7 days</div></div>
+</div>
+<% if (groups.length) { %>
+<nav class="filters">
+  <a href="<%= base %>/" class="<%= groupId ? '' : 'on' %>">All groups</a>
   <% groups.forEach((group) => { %>
   <a href="<%= base %>/?g=<%= group.group_id %>" class="<%= groupId === group.group_id ? 'on' : '' %>"><%= group.parent_name ? group.parent_name + ' / ' : '' %><%= group.name %></a>
   <% }) %>
-</p>
-<% if (groups.length === 0) { %>
-<p>You have no groups yet. <a href="<%= base %>/groups">Create or join one.</a></p>
+</nav>
+<% } else { %>
+<div class="empty">
+  <img src="/logo.svg" alt="">
+  <p>You have no groups yet.</p>
+  <% if (!readonly) { %><a class="btn" href="<%= base %>/groups">Create or join one</a><% } else { %><p>Send /newgroup or /join to the bot.</p><% } %>
+</div>
 <% } %>
 <h2>Upcoming</h2>
 <% if (upcoming.length) { %>
-<%- include('partials/table', { items: upcoming }) %>
+<div class="cards">
+  <% upcoming.forEach((item) => { %><%- include('partials/card', { item }) %><% }) %>
+</div>
 <% } else { %>
-<p>Nothing is upcoming.</p>
+<div class="empty"><p>Nothing is upcoming.</p></div>
 <% } %>
 <% if (overdue.length) { %>
 <h2>Overdue</h2>
-<%- include('partials/table', { items: overdue }) %>
+<div class="cards">
+  <% overdue.forEach((item) => { %><%- include('partials/card', { item }) %><% }) %>
+</div>
 <% } %>
 <% if (!readonly && groups.length) { %>
-<h2>Add an assignment</h2>
-<form method="post" action="<%= base %>/a">
-  <input type="hidden" name="back" value="/">
-  <label>Group
-    <select name="group">
-      <% groups.forEach((group) => { %>
-      <option value="<%= group.group_id %>" <%= groupId === group.group_id ? 'selected' : '' %>><%= group.parent_name ? group.parent_name + ' / ' : '' %><%= group.name %></option>
-      <% }) %>
-    </select>
-  </label>
-  <label>Title <input name="title" maxlength="150" required></label>
-  <label>Deadline (Tashkent time) <input type="datetime-local" name="deadline" required></label>
-  <label>Description <textarea name="description" rows="3"></textarea></label>
-  <button>Add</button>
-</form>
+<details class="add" <%= upcoming.length || overdue.length ? '' : 'open' %>>
+  <summary>Add an assignment</summary>
+  <div class="panel">
+    <form method="post" action="<%= base %>/a" class="stack">
+      <input type="hidden" name="back" value="/">
+      <label>Group
+        <select name="group">
+          <% groups.forEach((group) => { %>
+          <option value="<%= group.group_id %>" <%= groupId === group.group_id ? 'selected' : '' %>><%= group.parent_name ? group.parent_name + ' / ' : '' %><%= group.name %></option>
+          <% }) %>
+        </select>
+      </label>
+      <label>Title <input name="title" maxlength="150" required placeholder="Lab 5 report"></label>
+      <label>Deadline (Tashkent time) <input type="datetime-local" name="deadline" required></label>
+      <label>Description <textarea name="description" rows="3" placeholder="Optional"></textarea></label>
+      <button>Add</button>
+    </form>
+  </div>
+</details>
 <% } %>
 <%- include('partials/foot') %>

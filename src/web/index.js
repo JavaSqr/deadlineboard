@@ -31,6 +31,12 @@ export function createWeb({ service, config }) {
   const siteCookie = { path: '/', sameSite: 'Lax', secure };
   const appCookie = { path: '/app', sameSite: secure ? 'None' : 'Lax', secure };
 
+  function signIn(res) {
+    res.status(401).render('login', {
+      title: 'Sign in', base: '', readonly: true, user: null, msg: '', err: '', helpers: {}, botName: config.botUsername || ''
+    });
+  }
+
   function authenticate(cookieName, onMissing) {
     return async (req, res, next) => {
       const payload = readToken(parseCookies(req.headers.cookie)[cookieName], config.sessionSecret);
@@ -47,7 +53,7 @@ export function createWeb({ service, config }) {
     const payload = readToken(req.query.t, config.sessionSecret);
     const user = payload ? await service.userById(payload.uid) : null;
     if (!user) {
-      return res.status(401).render('login', { title: 'Sign in', base: '', readonly: true, user: null, msg: '', err: '', helpers: {} });
+      return signIn(res);
     }
     setCookie(res, 'sid', user.user_id, siteCookie);
     res.redirect('/');
@@ -91,7 +97,7 @@ export function createWeb({ service, config }) {
   }), makePages({ service, readonly: true, base: '/app' }));
 
   app.use('/', authenticate('sid', (req, res) => {
-    res.status(401).render('login', { title: 'Sign in', base: '', readonly: true, user: null, msg: '', err: '', helpers: {} });
+    signIn(res);
   }), makePages({ service, readonly: false, base: '' }));
 
   app.use((error, req, res, next) => {

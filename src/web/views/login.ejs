@@ -1,4 +1,15 @@
 <%- include('partials/head') %>
-<h1>Sign in</h1>
-<p>Open the DeadlineBoard bot in Telegram and send /login. The bot answers with a personal link, open it here.</p>
+<div class="center">
+  <div class="signin">
+    <img src="/logo.svg" alt="DeadlineBoard">
+    <h1>Sign in</h1>
+    <p class="lead">There is no password. Open the DeadlineBoard bot in Telegram and send /login. The bot answers with a personal link, open it here.</p>
+    <ol class="steps">
+      <li><span>Open <% if (botName) { %><a href="https://t.me/<%= botName %>">@<%= botName %></a><% } else { %>the bot<% } %> in Telegram</span></li>
+      <li><span>Send <code>/login</code></span></li>
+      <li><span>Open the link from the bot. It works for 10 minutes.</span></li>
+    </ol>
+    <% if (botName) { %><a class="btn" href="https://t.me/<%= botName %>">Open the bot</a><% } %>
+  </div>
+</div>
 <%- include('partials/foot') %>
